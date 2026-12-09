@@ -20,7 +20,7 @@ provider "aws" {
       Project          = var.project
       Stack            = "lab"
       ManagedBy        = "terraform"
-      Repository       = "secops-cluster"
+      Repository       = "asoc-infra"
       "asoc:protected" = "true"
     }
   }

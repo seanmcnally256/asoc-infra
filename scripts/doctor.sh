@@ -24,7 +24,7 @@ tools=(
   "age|age --version|phase 2"
   "gh|gh --version|phase 2"
   "trivy|trivy --version|optional"
-  "uv|uv --version|secops-platform"
+  "uv|uv --version|asoc-platform"
   "stratus|stratus version|phase 4"
 )
 

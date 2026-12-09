@@ -37,12 +37,12 @@ The project has one environment and one region, so an environment segment (`-lab
 | `Project` | `asoc` |
 | `Stack` | `bootstrap`, `foundation` or `lab` |
 | `ManagedBy` | `terraform` |
-| `Repository` | `secops-cluster` |
+| `Repository` | `asoc-infra` |
 | `asoc:protected` | `true` |
 
 `asoc:protected` is the guard-rail tag: the future attacker role is denied any action on resources that carry it. It is namespaced so it reads as a policy control rather than a description.
 
-The repository names (`secops-cluster`, `secops-detections`, `secops-platform`) do not change.
+The repositories later took the same prefix (ADR-0008).
 
 ## Alternatives considered
 

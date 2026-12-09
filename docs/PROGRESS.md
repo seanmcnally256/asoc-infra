@@ -1,6 +1,6 @@
 # Progress
 
-Scope of this repo (`secops-cluster`): Terraform, Flux manifests, kagent agent definitions and prompts, NetworkPolicies, SOPS config. Application code (SDK, rule-runner, MCP servers, Slack bridge, evals) lives in `secops-platform`; rules live in `secops-detections`. Images are referenced here by digest.
+Progress for the whole project, kept in `asoc-infra`. Repositories (ADR-0008): `asoc-infra` (AWS, Terraform, docs), `asoc-cluster` (everything Flux applies), `asoc-detections` (rules), `asoc-platform` (application code and images). Decision-log rows before 2026-12-09 use the earlier `secops-*` repository names.
 
 Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with a decision-log entry).
 
@@ -143,3 +143,6 @@ None at the moment.
 | 2026-12-09 | The alerts topic policy grants only `sns:Publish` to Budgets and CloudWatch; the `sns:*` statement for the account root was removed. | SNS rejected it ("Policy statement action out of service scope"); same-account principals get access through IAM. | #13 |
 | 2026-12-09 | On first boot, k3s's `local-path-provisioner` restarted twice (timed out reaching the in-cluster API at 10.43.0.1) and then ran normally. | Start-up race, no action needed; watch for it on node rebuilds. | Observed |
 | 2026-12-09 | Renovate PRs opened before a new required check existed must be rebased (Renovate's rebase checkbox, not GitHub's "Update branch") so the check runs. | Pushes from others make Renovate stop maintaining a branch. | Observed |
+| 2026-12-09 | CI roles trust the repository by owner and numeric repository ID, with a wildcard for the repository name (`StringLike`). Applied by hand from the PR branch before merging (bootstrap). | Renaming the repository changes the name inside the immutable subject; matching on the ID keeps CI working through renames. Verified: the subject became `.../asoc-infra@<id>` after the rename, and CI kept access. | ADR-0007 |
+| 2026-12-09 | Four repositories, all `asoc-*`: `secops-cluster` renamed to `asoc-infra` (AWS and docs); new `asoc-cluster` (everything Flux applies); `asoc-detections` and `asoc-platform` created when they have content. Local folders renamed to match. | Cluster manifests need no cloud credentials and change at a different pace from the AWS stacks; one prefix for repositories and resources. | Owner; ADR-0008 |
+| 2026-12-09 | The coding agent may merge PRs and apply bootstrap to complete the repository split and Phase 2 overnight. | Owner authorized for this work. The default stays: the Owner merges. | Owner |
