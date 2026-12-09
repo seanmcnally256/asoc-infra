@@ -16,6 +16,12 @@ locals {
   account_id  = data.aws_caller_identity.current.account_id
   github_host = "token.actions.githubusercontent.com"
   ci_role_arn = "arn:${local.partition}:iam::${local.account_id}:role/${var.project}-gha-*"
+
+  # Immutable subject: repo:<owner>@<owner id>/<repo>@<repo id>:<context>.
+  # The owner is fixed, so only this account's repositories can match at all;
+  # repository names cannot contain "@", so the wildcard absorbs the name
+  # only and the repository ID pins which one.
+  github_subject = "repo:${var.github_owner}/*@${var.github_repository_id}"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -46,11 +52,11 @@ data "aws_iam_policy_document" "ci_plan_trust" {
     # OIDC tokens to workflows triggered by pull requests from forks) and the
     # main branch, for the scheduled drift check.
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "${local.github_host}:sub"
       values = [
-        "${var.github_subject_prefix}:pull_request",
-        "${var.github_subject_prefix}:ref:refs/heads/main",
+        "${local.github_subject}:pull_request",
+        "${local.github_subject}:ref:refs/heads/main",
       ]
     }
   }
@@ -112,9 +118,9 @@ data "aws_iam_policy_document" "ci_apply_trust" {
     # Only jobs that run in the apply environment, which the repository
     # restricts to the main branch.
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "${local.github_host}:sub"
-      values   = ["${var.github_subject_prefix}:environment:${var.github_apply_environment}"]
+      values   = ["${local.github_subject}:environment:${var.github_apply_environment}"]
     }
   }
 }
