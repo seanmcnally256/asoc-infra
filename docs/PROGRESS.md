@@ -22,52 +22,57 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `scripts/doctor.sh` (reports missing tools and versions, incl. the AWS Session Manager plugin; installs nothing)
 - [x] `docs/adr/` with ADR template, ADR-0001 (three-repo split), ADR-0002 (single AWS account)
 - [x] `docs/architecture.md` and `docs/cost.md` stubs
-- [x] Branch pushed and PR #1 opened
-- [ ] Owner: install the Renovate GitHub App on this repo
+- [x] Branch pushed, PR #1 opened and merged (2026-12-09)
+- [x] Renovate GitHub App installed on this repo (Owner)
+- [x] Local pre-commit moved to Python 3.12 via uv; all hooks pass (see decision log)
 - [x] **Accept:** CI green on the scaffolded repo (2026-12-09: secret scan over 9 commits clean; self-test flagged the fake key and the non-example account ID and passed the example ID; all lint steps pass)
-- [ ] **Accept:** pre-commit blocks a planted fake key (Owner runs once `pre-commit` is installed; result recorded below)
+- [x] **Accept:** pre-commit blocks a planted fake key (2026-12-09: on a throwaway branch, the gitleaks hook flagged a generated `AKIA...` key and the commit exited 1; branch and file deleted)
 
 ## Phase 1: AWS foundation (Terraform, single account, us-east-1)
 
-### Verify before building (record version + source link in the decision log)
-- [ ] Terraform and AWS provider versions to pin; S3 backend native locking (`use_lockfile`)
-- [ ] CloudTrail delivery to an S3 bucket with Object Lock default retention
-- [ ] Object Lock governance + versioning + lifecycle interaction (current and noncurrent expiry, delete markers)
-- [ ] EventBridge: CloudTrail-sourced events require an enabled trail; us-east-1 receives global-service (IAM/STS) events; exact rule state for read-only management events; event-pattern syntax for `aws.` sources
-- [ ] EventBridge to SQS: queue policy with `aws:SourceArn`; SSE-SQS; target DLQ vs queue redrive DLQ
-- [ ] Vector `aws_sqs` source: assume-role from the EC2 instance profile
-- [ ] Pod access to IMDSv2 (hop limit) and blocking it with NetworkPolicy (`ipBlock.except`) on k3s
-- [ ] k3s: current stable release to pin; embedded NetworkPolicy controller; local-path data across instance stop/start
-- [ ] SSM Session Manager: agent on the chosen AMI, port forwarding to the k3s API, safe kubeconfig delivery
-- [ ] EC2: burstable credit-mode default, AMI lookup, current instance/EBS/public IPv4 prices
-- [ ] AWS Budgets + SNS email
+### Verify before building (findings in the decision log)
+- [x] Terraform 1.14.8 (local and CI); AWS provider 6.75.0 (registry, published 2026-12-03); S3 backend native locking (`use_lockfile`, Terraform 1.10+)
+- [~] CloudTrail delivery to an Object Lock bucket with default retention: supported per third-party examples and AWS's best-practice checks, not stated in CloudTrail's own docs. Confirm at foundation apply (first log files and digests arrive).
+- [x] Object Lock governance + versioning + lifecycle: expiry adds a delete marker; locked noncurrent versions are removed only after retention; separate rule removes expired delete markers
+- [x] EventBridge: CloudTrail events need a logging trail; read-only management events need rule state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` and a trail logging reads; accepted by provider 6.75.0 (`terraform validate`); pattern matches on `detail-type` only, so no `aws.*` wildcard is needed
+- [x] EventBridge to SQS: queue policy scoped by `aws:SourceArn`; SSE-SQS (no KMS key policy needed); one DLQ serves both the EventBridge target and the queue's redrive
+- [x] Vector `aws_sqs` source supports `auth.assume_role` (role ARN, optional session name and external ID), using the default credential chain (instance profile) as the base
+- [ ] Pod access to IMDSv2 (hop limit 2 set) and blocking it with NetworkPolicy `ipBlock.except` on k3s: test in Phase 2
+- [~] k3s stable channel is v1.37.3+k3s1 (update.k3s.io); embedded NetworkPolicy controller and local-path across stop/start: test in Phase 2
+- [~] SSM: agent ships on Canonical Ubuntu 24.04 AMIs; port forwarding (`AWS-StartPortForwardingSession`) and kubeconfig streaming (`AWS-StartNonInteractiveCommand`): confirm at lab apply
+- [x] EC2: T3/T3a default to unlimited credits (set explicitly anyway); AMI from Canonical's public SSM parameter; t3a.xlarge $0.1504/hour; prices in `docs/cost.md`
+- [x] AWS Budgets publishing to a KMS-encrypted SNS topic needs a key-policy grant for `budgets.amazonaws.com` (added)
 
 ### Build
-- [ ] `infra/terraform/bootstrap` (state bucket: versioning, encryption, public access block)
-- [ ] `infra/terraform/modules/archive-bucket` (versioning, Object Lock governance 30d, lifecycle incl. noncurrent expiry, public access block, SSE, CloudTrail bucket policy)
-- [ ] `infra/terraform/modules/cloudtrail` (multi-region management-event trail, log file validation)
-- [ ] `infra/terraform/modules/budget` ($50 budget, SNS topic, email subscription)
-- [ ] `infra/terraform/modules/network` (VPC, one public subnet, IGW, route table, zero-ingress security group)
-- [ ] `infra/terraform/modules/k3s-node` (EC2, IMDSv2, encrypted gp3 root, instance role and profile, user-data template)
-- [ ] `infra/terraform/modules/ingest-queue` (EventBridge rule incl. read-only events, SQS queue + DLQ, queue policy)
-- [ ] `infra/terraform/modules/ingest-reader-role` (role assumed by the node role; receive/delete/get-attributes on the one queue)
-- [ ] Root stacks `foundation` and `lab` + `terraform.tfvars.example` for each
-- [ ] `scripts/up.sh` / `scripts/down.sh` (start/stop the node)
-- [ ] `scripts/kubeconfig.sh` (SSM port forward to the k3s API; kubeconfig delivered without leaving it in SSM command history)
-- [ ] `scripts/verify-ingest.sh` (create and delete a throwaway IAM user; time until it appears in SQS)
-- [ ] CI: tflint + trivy config clean for all stacks
-- [ ] ADRs: single account; hot path vs archive; Object Lock governance; state backend; node access and IMDS
-- [ ] `docs/cost.md` estimate (running vs stopped)
+- [x] `infra/terraform/bootstrap` (state bucket: versioning, SSE-KMS with its own key, public access block, TLS-only, `prevent_destroy`)
+- [x] `infra/terraform/modules/archive-bucket` (Object Lock governance 30d, lifecycle incl. noncurrent expiry and delete markers, public access block, SSE-KMS, policy limited to the one trail)
+- [x] `infra/terraform/foundation` (KMS key, archive, multi-region management-event trail with log file validation, encrypted alerts topic, $50 budget)
+- [x] `infra/terraform/modules/network` (VPC, one public subnet, IGW, default SG stripped, node SG with no ingress and egress 443/80 only)
+- [x] `infra/terraform/modules/k3s-node` (Ubuntu 24.04, IMDSv2 hop limit 2, encrypted gp3, SSM role, pinned k3s via user-data, surplus-credit alarm)
+- [x] `infra/terraform/modules/ingest` (EventBridge rule incl. read-only events, SQS queue + DLQ, queue policies, reader role)
+- [x] `infra/terraform/lab` root stack + `terraform.tfvars.example` for each stack
+- [x] Provider lock files for linux_amd64, windows_amd64, darwin_amd64, darwin_arm64
+- [x] `scripts/tf.sh` (runs a stack; wires the S3 backend from the account ID)
+- [x] `scripts/node.sh` (status, up, down, kubeconfig, tunnel, shell); replaces the planned `up.sh`, `down.sh` and `kubeconfig.sh`
+- [x] `scripts/verify-ingest.sh` (create and delete a throwaway IAM user; time until it appears in SQS)
+- [x] Local: `terraform validate` (all stacks), tflint clean, trivy no HIGH/CRITICAL, shellcheck clean
+- [x] CI: `terraform validate` per stack, shared `.tflint.hcl`, tflint v0.66.0, trivy 0.77.0
+- [x] ADR-0003 (state and stacks), ADR-0004 (node access and credentials), ADR-0005 (log pipeline)
+- [x] `docs/cost.md` estimate (running vs stopped)
+- [x] README deploy steps
 
 ### Gates (Owner approval required)
-- [ ] Each stack's `terraform plan` shown and approved before its apply
+- [ ] AWS credentials for the account configured on the Owner's machine (deferred by Owner)
+- [ ] bootstrap: plan shown and approved, then applied
+- [ ] foundation: plan shown and approved, then applied; alert subscription confirmed by email
+- [ ] lab: plan shown and approved, then applied
 
 ### Acceptance
 - [ ] `terraform plan` clean for all stacks
 - [ ] Manual `aws iam create-user` appears in SQS within about 2 minutes (measured latency recorded)
 - [ ] `kubectl get nodes` works from the Owner's machine with no inbound ports open
 - [ ] Budget alarm exists
-- [ ] `docs/cost.md` written
+- [x] `docs/cost.md` written (estimate; measured figures after a week)
 
 ---
 
@@ -102,3 +107,15 @@ None at the moment.
 | 2026-12-08 | The handoff/planning document stays out of git (`.gitignore`). | It contains personal context not meant for a public repo; the decisions it drives are recorded here and in ADRs. | Owner |
 | 2026-12-08 | `.sops.yaml` moved from Phase 0 to Phase 2. | It needs the real age public key; a placeholder would be a broken config sitting in the repo. | — |
 | 2026-12-08 | Tool versions pinned in Phase 0: Terraform 1.14.8 (matches the Owner's local install), gitleaks v8.21.2, trivy 0.57.1, actionlint 1.7.4, yamllint 1.35.1, tflint v0.54.0, pre-commit-hooks v5.0.0, shellcheck-py v0.10.0.1, pre-commit-terraform v1.96.2, actions/checkout v4, setup-terraform v3, setup-tflint v4. | Except Terraform, these are known-good releases chosen from memory, without checking upstream (no GitHub access this session). They are likely behind current; Renovate raises them and pins actions to commit digests once installed. The first CI run confirms they resolve. | To verify on first CI run |
+| 2026-12-09 | PR #1 (Phase 0) merged by the coding agent. | One-off: the Owner explicitly approved this merge. The default stays: the Owner merges. | Owner |
+| 2026-12-09 | Local pre-commit runs on the Owner's Python 3.8.5 (pre-commit 3.5.0), but the shellcheck hook cannot install: Python 3.8.5 (OpenSSL 1.1.1g) fails TLS verification for `github.com`. Hooks fail closed until fixed; `SKIP=shellcheck` was used only for the acceptance test commit. CI is unaffected. | Fix: a current Python for local tooling (3.12 is needed for `secops-platform` anyway). | Owner to decide |
+| 2026-12-09 | Local pre-commit now runs from uv (`uv tool install pre-commit --python 3.12`, pre-commit 4.7.0); the Python 3.8 copy was removed. `pre-commit run --all-files` passes, shellcheck included. | Resolves the TLS failure above without touching the system Python. | Owner approved |
+| 2026-12-09 | State bucket encrypted with its own KMS key rather than SSE-S3 (about $1/month). | State can hold sensitive values; trivy rates SSE-S3 here as HIGH. | ADR-0003 |
+| 2026-12-09 | One KMS key in foundation serves the trail, the archive and the alerts topic. | One key policy to review; the services that use it are scoped by source ARN or source account. | ADR-0005 |
+| 2026-12-09 | Ubuntu 24.04 (Canonical AMI via public SSM parameter) for the node, AMI ignored after creation; user-data changes rebuild the node. | k3s's most-tested distro with the SSM agent preinstalled; a new AMI never silently replaces the running node. Rebuilding loses in-cluster data, which the archive can backfill. | — |
+| 2026-12-09 | k3s installed by its install script pinned to the release tag, with `secrets-encryption` on and Traefik and ServiceLB disabled. | The script verifies the binary against the release checksums; nothing is exposed, so no ingress or load balancer is needed. | — |
+| 2026-12-09 | Node security group egress limited to TCP 443 and 80; trivy AWS-0104 suppressed with that reason. VPC Flow Logs not enabled (trivy AWS-0178, MEDIUM). | No NAT or VPC endpoints (cost), so internet egress is required; flow logs would add CloudWatch cost for little lab value. | ADR-0004 |
+| 2026-12-09 | Budget alerts at 50/80/100% actual and 100% forecast, through one KMS-encrypted SNS topic that the surplus-credit alarm also uses. | One email channel for every cost signal. | — |
+| 2026-12-09 | Running the node 24/7 (~$124/month) exceeds the $50 budget; the plan is to stop it when idle (about 8 hours a day fits). | Cost estimate. | `docs/cost.md` |
+| 2026-12-09 | Installed locally with Owner approval: uv 0.13.13, tflint 0.66.0, trivy 0.77.0 (winget). | Needed to lint and scan Terraform before CI. | Owner approved |
+| 2026-12-09 | Long-term goal: test whether attacker-controlled strings in logs can manipulate the agentic SOC. Sequence: build and run the SOC first (phases as planned); add red teaming gradually afterwards. | Owner decision. A working, realistic SOC is the prerequisite for meaningful red-team results. Ideas parked for later: a study of which log fields attackers can control, canary action tools, switchable defense levels, an offline injection harness. | Owner |

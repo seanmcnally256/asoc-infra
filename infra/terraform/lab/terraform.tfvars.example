@@ -1,0 +1,5 @@
+# Optional: copy to terraform.tfvars (gitignored) to override defaults.
+# availability_zone = "us-east-1a"
+# instance_type     = "t3a.xlarge"
+# cpu_credits       = "unlimited"
+# root_volume_gb    = 100
