@@ -88,7 +88,10 @@ case "$mode" in
       ((rc == 2 && overall == 0)) && overall=2
 
       # Keep the comment under GitHub's size limit.
-      body="$(grep -vE '^(Acquiring|Releasing|Refreshing state|Reading|Read complete)' <<<"$log" | head -c 18000)"
+      body="$(grep -vE '^(Acquiring|Releasing|Refreshing state|Reading|Read complete)' <<<"$log" || true)"
+      if ((${#body} > 18000)); then
+        body="${body:0:18000}"$'\n'"... (truncated; the full plan is in the job log)"
+      fi
       {
         echo "<details><summary><b>${stack}</b>: ${status}</summary>"
         echo
