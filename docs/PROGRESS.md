@@ -63,7 +63,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ### Gates (Owner approval required)
 - [x] AWS credentials for the account configured on the Owner's machine (`aws login`, temporary credentials; see decision log)
-- [ ] bootstrap: plan shown and approved, then applied
+- [x] bootstrap: plan shown and approved, then applied (2026-12-09; re-plan shows no changes)
 - [ ] foundation: plan shown and approved, then applied; alert subscription confirmed by email
 - [ ] lab: plan shown and approved, then applied
 
