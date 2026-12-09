@@ -22,9 +22,12 @@ expect_ok() { # expect_ok <description> <command...>
 
 # An endpoint counts as reachable if any HTTP response comes back, even an
 # error (the metadata service answers 401 without a token). -S prints the
-# response status line.
+# response status line. Output is captured before matching: under pipefail,
+# `wget ... | grep` would report wget's error status even when grep matches.
 reachable() { # reachable <namespace> <pod> <url>
-  kubectl -n "$1" exec "$2" -- wget -S -T 4 -O /dev/null "$3" 2>&1 | grep -q 'HTTP/'
+  local out
+  out="$(kubectl -n "$1" exec "$2" -- wget -S -T 4 -O /dev/null "$3" 2>&1)"
+  grep -q 'HTTP/' <<<"$out"
 }
 
 expect_reachable() { # expect_reachable <namespace> <pod> <url> <description>
@@ -70,6 +73,7 @@ EOF
 
 cleanup() {
   kubectl delete pod -A -l app.kubernetes.io/name=asoc-probe --wait=false >/dev/null 2>&1 || true
+  kubectl delete namespace asoc-probe-open --wait=false >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -88,7 +92,8 @@ for ns in soc-ingest soc-data kagent soc-agents; do
 done
 # Rejected by Pod Security admission specifically, not by any other error.
 privileged_pod_rejected() {
-  kubectl -n soc-agents apply --dry-run=server -f - 2>&1 <<EOF | grep -q 'violates PodSecurity "restricted'
+  local out
+  out="$(kubectl -n soc-agents apply --dry-run=server -f - 2>&1 <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
@@ -100,6 +105,8 @@ spec:
       securityContext:
         privileged: true
 EOF
+  )"
+  grep -q 'violates PodSecurity "restricted' <<<"$out"
 }
 expect_ok "a privileged pod is rejected in soc-agents" privileged_pod_rejected
 
@@ -126,6 +133,17 @@ if start_probe flux-system asoc-probe; then
   expect_reachable flux-system asoc-probe "http://1.1.1.1/" "internet is reachable (control)"
   expect_blocked flux-system asoc-probe "http://169.254.169.254/latest/meta-data/" \
     "instance metadata service is blocked"
+else
+  result 1 "probe pod started"
+fi
+
+# Without any NetworkPolicy a pod does reach the metadata service (IMDSv2 hop
+# limit 2), so the "blocked" results above come from the policies.
+echo "== Control (temporary namespace with no policies)"
+kubectl create namespace asoc-probe-open >/dev/null 2>&1
+if start_probe asoc-probe-open asoc-probe; then
+  expect_reachable asoc-probe-open asoc-probe "http://169.254.169.254/latest/meta-data/" \
+    "instance metadata service is reachable without policies (control)"
 else
   result 1 "probe pod started"
 fi
