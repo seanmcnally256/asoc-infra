@@ -65,14 +65,14 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] AWS credentials for the account configured on the Owner's machine (`aws login`, temporary credentials; see decision log)
 - [x] bootstrap: plan shown and approved, then applied (2026-12-09; re-plan shows no changes)
 - [x] bootstrap CI roles (ADR-0007): plan shown and approved, applied by hand; state migrated into the bucket
-- [ ] foundation: plan reviewed on the PR, applied by CI on merge; alert subscription confirmed by email
-- [ ] lab: plan reviewed on the PR, applied by CI on merge
+- [~] foundation: plan reviewed on the PR, applied by CI on merge (#10 partly, #13 completed); alert subscription awaiting the Owner's email confirmation
+- [x] lab: plan reviewed on the PR, applied by CI on merge (#13)
 
 ### Acceptance
-- [ ] `terraform plan` clean for all stacks
-- [ ] Manual `aws iam create-user` appears in SQS within about 2 minutes (measured latency recorded)
-- [ ] `kubectl get nodes` works from the Owner's machine with no inbound ports open
-- [ ] Budget alarm exists
+- [x] `terraform plan` clean for all stacks (no drift after the #13 apply)
+- [x] Manual `aws iam create-user` appears in SQS within about 2 minutes: **9 s** measured with `scripts/verify-ingest.sh` (2026-12-09)
+- [~] k3s v1.37.3+k3s1 node `Ready`, checked over SSM Run Command; `kubectl` from the Owner's machine through `scripts/node.sh tunnel` still to try
+- [x] Budget alarm exists (`asoc-budget`, $50) and the surplus-credit alarm exists; trail is logging
 - [x] `docs/cost.md` written (estimate; measured figures after a week)
 
 ---
@@ -86,7 +86,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] bootstrap applied with the CI roles, state migrated to S3
 - [x] GitHub: repository secrets, `aws` environment (main only) with its secret, ruleset on `main` (no bypass)
 - [x] First PR shows the plan comment (redaction checked: no account ID or email in the comment or job log)
-- [ ] First merge applies foundation and lab
+- [x] First merge applies foundation and lab (first apply failed on the SNS topic policy; fixed in #13)
 
 ---
 
@@ -140,3 +140,6 @@ None at the moment.
 | 2026-12-09 | All Terraform changes go through PRs: plan on the PR, apply by CI on merge, no manual applies of foundation or lab. The merge is the human gate (no environment reviewer); `main` is protected by a ruleset with no bypass. `bootstrap` is the trust root, applied by hand only, and its state moves into the state bucket. | Owner wants merge-to-deploy with no manual steps; the apply role must not edit its own access. | Owner; ADR-0007 |
 | 2026-12-09 | `scripts/tf.sh` exports the AWS CLI's resolved credentials to Terraform. | Terraform 1.14's S3 backend cannot read `aws login` sessions, though the AWS provider can. | — |
 | 2026-12-09 | CI roles trust GitHub's immutable OIDC subject (`repo:<owner>@<id>/<repo>@<id>:...`), which this repository uses by default. | The plain `repo:<owner>/<repo>` subject never matched; the IDs also block a renamed or re-created repository. Source: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. | ADR-0007 |
+| 2026-12-09 | The alerts topic policy grants only `sns:Publish` to Budgets and CloudWatch; the `sns:*` statement for the account root was removed. | SNS rejected it ("Policy statement action out of service scope"); same-account principals get access through IAM. | #13 |
+| 2026-12-09 | On first boot, k3s's `local-path-provisioner` restarted twice (timed out reaching the in-cluster API at 10.43.0.1) and then ran normally. | Start-up race, no action needed; watch for it on node rebuilds. | Observed |
+| 2026-12-09 | Renovate PRs opened before a new required check existed must be rebased (Renovate's rebase checkbox, not GitHub's "Update branch") so the check runs. | Pushes from others make Renovate stop maintaining a branch. | Observed |
