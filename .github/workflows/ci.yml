@@ -13,12 +13,18 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Tool versions in one place; Renovate bumps them.
+  # Tool versions in one place; Renovate bumps them via the annotations.
+  # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.21.2
+  # renovate: datasource=docker depName=ghcr.io/aquasecurity/trivy
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.57.1
+  # renovate: datasource=docker depName=rhysd/actionlint
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.4
+  # renovate: datasource=pypi depName=yamllint
   YAMLLINT_VERSION: 1.35.1
-  TERRAFORM_VERSION: 1.10.5
+  # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
+  TERRAFORM_VERSION: 1.14.8
+  # renovate: datasource=github-releases depName=terraform-linters/tflint
   TFLINT_VERSION: v0.54.0
 
 jobs:

@@ -3,10 +3,11 @@
 # (never in the repo), expects gitleaks to flag them, and expects a clean file
 # to pass. Fakes are generated at runtime so nothing secret-shaped is committed.
 #
-# Usage: scripts/ci/gitleaks-selftest.sh   (needs docker; GITLEAKS_IMAGE optional)
+# Usage: GITLEAKS_IMAGE=<image:tag> scripts/ci/gitleaks-selftest.sh   (needs docker)
+# CI sets GITLEAKS_IMAGE from .github/workflows/ci.yml.
 set -euo pipefail
 
-image="${GITLEAKS_IMAGE:-ghcr.io/gitleaks/gitleaks:v8.21.2}"
+image="${GITLEAKS_IMAGE:?set GITLEAKS_IMAGE (see .github/workflows/ci.yml)}"
 repo_root="$(git rev-parse --show-toplevel)"
 leak_exit=3 # distinct from gitleaks' own error exit code (1)
 
