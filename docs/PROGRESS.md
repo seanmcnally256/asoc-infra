@@ -22,9 +22,9 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `scripts/doctor.sh` (reports missing tools and versions, incl. the AWS Session Manager plugin; installs nothing)
 - [x] `docs/adr/` with ADR template, ADR-0001 (three-repo split), ADR-0002 (single AWS account)
 - [x] `docs/architecture.md` and `docs/cost.md` stubs
-- [ ] Owner: push the branch and open the PR (touches GitHub; Owner approval needed)
+- [x] Branch pushed and PR #1 opened
 - [ ] Owner: install the Renovate GitHub App on this repo
-- [ ] **Accept:** CI green on the scaffolded repo (not yet run: docker, gitleaks, shellcheck, yamllint and tflint are not installed locally, so CI is the first real run)
+- [x] **Accept:** CI green on the scaffolded repo (2026-12-09: secret scan over 9 commits clean; self-test flagged the fake key and the non-example account ID and passed the example ID; all lint steps pass)
 - [ ] **Accept:** pre-commit blocks a planted fake key (Owner runs once `pre-commit` is installed; result recorded below)
 
 ## Phase 1: AWS foundation (Terraform, single account, us-east-1)
