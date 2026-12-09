@@ -23,6 +23,12 @@ resource "aws_internet_gateway" "this" {
   tags = {
     Name = var.name
   }
+
+  # Updated in place, the gateway stays attached to the old VPC, which then
+  # cannot be deleted. Replacing it with the VPC detaches it first.
+  lifecycle {
+    replace_triggered_by = [aws_vpc.this.id]
+  }
 }
 
 resource "aws_subnet" "public" {
