@@ -3,13 +3,13 @@
 # alerts topic), found by name.
 
 data "aws_sns_topic" "alerts" {
-  name = "${var.name_prefix}-alerts"
+  name = "${var.project}-alerts"
 }
 
 module "network" {
   source = "../modules/network"
 
-  name              = var.name_prefix
+  name              = var.project
   cidr_block        = var.vpc_cidr
   availability_zone = var.availability_zone
 }
@@ -17,7 +17,7 @@ module "network" {
 module "node" {
   source = "../modules/k3s-node"
 
-  name               = "${var.name_prefix}-k3s"
+  name               = "${var.project}-k3s-01"
   subnet_id          = module.network.subnet_id
   security_group_ids = [module.network.node_security_group_id]
   instance_type      = var.instance_type
@@ -30,7 +30,7 @@ module "node" {
 module "ingest" {
   source = "../modules/ingest"
 
-  name                 = var.name_prefix
+  name                 = var.project
   reader_principal_arn = module.node.role_arn
 }
 

@@ -4,10 +4,10 @@ variable "region" {
   default     = "us-east-1"
 }
 
-variable "name_prefix" {
-  description = "Prefix for resource names and the lab:project tag."
+variable "project" {
+  description = "Short project code: prefixes every resource name and sets the Project tag."
   type        = string
-  default     = "secops"
+  default     = "asoc"
 }
 
 variable "alert_email" {

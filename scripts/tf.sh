@@ -8,8 +8,9 @@
 #   scripts/tf.sh foundation apply tfplan
 #
 # Uses your normal AWS credentials (e.g. AWS_PROFILE). The state bucket name is
-# derived from the account ID, so it works from a fresh clone; set
-# TF_STATE_BUCKET to override.
+# derived from the project code, account ID and region
+# (asoc-tfstate-<account>-<region>), so it works from a fresh clone; set
+# TF_STATE_BUCKET to override, PROJECT to change the project code.
 set -euo pipefail
 
 usage() {
@@ -29,13 +30,13 @@ esac
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 stack_dir="$repo_root/infra/terraform/$stack"
 region="${AWS_REGION:-us-east-1}"
-name_prefix="${NAME_PREFIX:-secops}"
+project="${PROJECT:-asoc}"
 
 if [[ "$1" == "init" && "$stack" != "bootstrap" ]]; then
   shift
   if [[ -z "${TF_STATE_BUCKET:-}" ]]; then
     account_id="$(aws sts get-caller-identity --query Account --output text)"
-    TF_STATE_BUCKET="${name_prefix}-tfstate-${account_id}"
+    TF_STATE_BUCKET="${project}-tfstate-${account_id}-${region}"
   fi
   exec terraform -chdir="$stack_dir" init \
     -backend-config="bucket=${TF_STATE_BUCKET}" \

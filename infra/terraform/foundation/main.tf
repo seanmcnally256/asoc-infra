@@ -10,7 +10,7 @@ locals {
   partition  = data.aws_partition.current.partition
   region     = data.aws_region.current.region
 
-  trail_name = "${var.name_prefix}-archive"
+  trail_name = "${var.project}-trail"
   # Known before the trail exists, so the bucket and key policies can name it.
   trail_arn = "arn:${local.partition}:cloudtrail:${local.region}:${local.account_id}:trail/${local.trail_name}"
 }
@@ -90,14 +90,14 @@ data "aws_iam_policy_document" "kms" {
 }
 
 resource "aws_kms_key" "foundation" {
-  description             = "${var.name_prefix} CloudTrail archive and alerts"
+  description             = "${var.project} CloudTrail archive and alerts"
   enable_key_rotation     = true
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.kms.json
 }
 
 resource "aws_kms_alias" "foundation" {
-  name          = "alias/${var.name_prefix}-foundation"
+  name          = "alias/${var.project}-logs"
   target_key_id = aws_kms_key.foundation.key_id
 }
 
@@ -108,7 +108,7 @@ resource "aws_kms_alias" "foundation" {
 module "archive" {
   source = "../modules/archive-bucket"
 
-  name           = "${var.name_prefix}-archive-${local.account_id}"
+  name           = "${var.project}-cloudtrail-${local.account_id}-${local.region}"
   account_id     = local.account_id
   trail_arn      = local.trail_arn
   kms_key_arn    = aws_kms_key.foundation.arn
@@ -139,7 +139,7 @@ resource "aws_cloudtrail" "archive" {
 # ---------------------------------------------------------------------------
 
 resource "aws_sns_topic" "alerts" {
-  name              = "${var.name_prefix}-alerts"
+  name              = "${var.project}-alerts"
   kms_master_key_id = aws_kms_key.foundation.arn
 }
 
@@ -186,7 +186,7 @@ resource "aws_sns_topic_subscription" "alerts_email" {
 }
 
 resource "aws_budgets_budget" "monthly" {
-  name         = "${var.name_prefix}-monthly"
+  name         = "${var.project}-budget"
   budget_type  = "COST"
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"

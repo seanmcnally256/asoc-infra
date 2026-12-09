@@ -1,9 +1,9 @@
 #!/bin/bash
 # shellcheck disable=SC2154 # k3s_version* placeholders are Terraform template variables
 # First-boot setup for the k3s node. Rendered by Terraform; contains no secrets.
-# Output is kept in /var/log/secops-bootstrap.log.
+# Output is kept in /var/log/asoc-bootstrap.log.
 set -euo pipefail
-exec > >(tee -a /var/log/secops-bootstrap.log) 2>&1
+exec > >(tee -a /var/log/asoc-bootstrap.log) 2>&1
 
 echo "Installing k3s ${k3s_version}"
 

@@ -50,13 +50,13 @@ data "aws_iam_policy_document" "eventbridge_sends" {
 # Events EventBridge could not deliver, and messages Vector failed to process
 # five times, end up here for inspection.
 resource "aws_sqs_queue" "dlq" {
-  name                      = "${var.name}-cloudtrail-dlq"
+  name                      = "${var.name}-events-dlq"
   sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "events" {
-  name                       = "${var.name}-cloudtrail"
+  name                       = "${var.name}-events"
   sqs_managed_sse_enabled    = true
   message_retention_seconds  = var.message_retention_seconds
   visibility_timeout_seconds = 60
@@ -79,7 +79,7 @@ resource "aws_sqs_queue_policy" "dlq" {
 }
 
 resource "aws_cloudwatch_event_rule" "cloudtrail" {
-  name        = "${var.name}-cloudtrail-to-sqs"
+  name        = "${var.name}-cloudtrail-to-events"
   description = "All CloudTrail management events (read and write) and console sign-ins to the ingest queue"
   state       = "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
 

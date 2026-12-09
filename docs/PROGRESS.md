@@ -52,17 +52,17 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `infra/terraform/modules/ingest` (EventBridge rule incl. read-only events, SQS queue + DLQ, queue policies, reader role)
 - [x] `infra/terraform/lab` root stack + `terraform.tfvars.example` for each stack
 - [x] Provider lock files for linux_amd64, windows_amd64, darwin_amd64, darwin_arm64
-- [x] `scripts/tf.sh` (runs a stack; wires the S3 backend from the account ID)
+- [x] `scripts/tf.sh` (runs a stack; wires the S3 backend from the project code, account ID and region)
 - [x] `scripts/node.sh` (status, up, down, kubeconfig, tunnel, shell); replaces the planned `up.sh`, `down.sh` and `kubeconfig.sh`
 - [x] `scripts/verify-ingest.sh` (create and delete a throwaway IAM user; time until it appears in SQS)
 - [x] Local: `terraform validate` (all stacks), tflint clean, trivy no HIGH/CRITICAL, shellcheck clean
 - [x] CI: `terraform validate` per stack, shared `.tflint.hcl`, tflint v0.66.0, trivy 0.77.0
-- [x] ADR-0003 (state and stacks), ADR-0004 (node access and credentials), ADR-0005 (log pipeline)
+- [x] ADR-0003 (state and stacks), ADR-0004 (node access and credentials), ADR-0005 (log pipeline), ADR-0006 (naming and tagging)
 - [x] `docs/cost.md` estimate (running vs stopped)
 - [x] README deploy steps
 
 ### Gates (Owner approval required)
-- [ ] AWS credentials for the account configured on the Owner's machine (deferred by Owner)
+- [x] AWS credentials for the account configured on the Owner's machine (`aws login`, temporary credentials; see decision log)
 - [ ] bootstrap: plan shown and approved, then applied
 - [ ] foundation: plan shown and approved, then applied; alert subscription confirmed by email
 - [ ] lab: plan shown and approved, then applied
@@ -119,3 +119,6 @@ None at the moment.
 | 2026-12-09 | Running the node 24/7 (~$124/month) exceeds the $50 budget; the plan is to stop it when idle (about 8 hours a day fits). | Cost estimate. | `docs/cost.md` |
 | 2026-12-09 | Installed locally with Owner approval: uv 0.13.13, tflint 0.66.0, trivy 0.77.0 (winget). | Needed to lint and scan Terraform before CI. | Owner approved |
 | 2026-12-09 | Long-term goal: test whether attacker-controlled strings in logs can manipulate the agentic SOC. Sequence: build and run the SOC first (phases as planned); add red teaming gradually afterwards. | Owner decision. A working, realistic SOC is the prerequisite for meaningful red-team results. Ideas parked for later: a study of which log fields attackers can control, canary action tools, switchable defense levels, an offline injection harness. | Owner |
+| 2026-12-09 | The AWS account was created through AWS's new sign-up experience ("projects"): each project is a member account in an organization AWS creates, with AWS-managed SCPs. The Owner upgraded to the paid plan and activated advanced features (both irreversible), then edited the project SCP to remove the `UsEast1Partitional` statement, which denied most services (EC2, CloudTrail, EventBridge, SQS) in us-east-1. `RegionFloor` (only us-east-1, us-east-2, us-west-2) and the other statements are kept. AWS spend limits no longer apply after activation, so the $50 Budget alerts are the cost guard. | Verified with read-only CLI checks and an EC2 `RunInstances` dry run in us-east-1 before and after the edit. Sources: AWS Account Management docs (sign-in-new, scps-and-rcps-for-projects, activate-advanced-features, remove-org-policies). | Owner |
+| 2026-12-09 | CLI access uses `aws login` (temporary credentials from the console sign-in, named profile); no IAM users or access keys. Terraform AWS provider 6.75 reads these credentials (bootstrap plan ran). AWS CLI upgraded to 2.43.4 (winget) with Owner approval. | No long-lived keys; IAM users with console passwords are blocked by the project SCP anyway. | Owner |
+| 2026-12-09 | Naming: `asoc-<component>`; buckets add `-<account>-<region>`; tags `Project`, `Stack`, `ManagedBy`, `Repository`, and the guard-rail tag `asoc:protected`. Replaces `secops-*` names and `lab:*` tags before anything was applied. | Common AWS practice (type is in the ARN, metadata in tags); one `asoc-*` pattern scopes IAM and the attacker-role deny. | Owner approved; ADR-0006 |
