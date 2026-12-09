@@ -6,7 +6,9 @@
     "docker:pinDigests"
   ],
   "dependencyDashboard": true,
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "pre-commit": {
     "enabled": true
   },
@@ -14,16 +16,31 @@
     {
       "customType": "regex",
       "description": "Versions annotated with a `# renovate:` comment in workflows",
-      "fileMatch": ["^\\.github/workflows/.+\\.ya?ml$"],
+      "fileMatch": [
+        "^\\.github/workflows/.+\\.ya?ml$"
+      ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\n\\s+[A-Z_]+: (?:\\S+:)?(?<currentValue>[^\\s@]+)"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Versions annotated with a `# renovate:` comment on a Terraform variable default",
+      "fileMatch": [
+        "\\.tf$"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+default\\s*=\\s*\"(?<currentValue>[^\"]+)\""
       ]
     }
   ],
   "packageRules": [
     {
       "description": "Keep the pre-commit hook and the CI image of gitleaks on the same version",
-      "matchPackageNames": ["gitleaks/gitleaks", "ghcr.io/gitleaks/gitleaks"],
+      "matchPackageNames": [
+        "gitleaks/gitleaks",
+        "ghcr.io/gitleaks/gitleaks"
+      ],
       "groupName": "gitleaks"
     }
   ]

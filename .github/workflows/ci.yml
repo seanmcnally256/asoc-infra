@@ -17,7 +17,7 @@ env:
   # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.21.2
   # renovate: datasource=docker depName=ghcr.io/aquasecurity/trivy
-  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.57.1
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0
   # renovate: datasource=docker depName=rhysd/actionlint
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.4
   # renovate: datasource=pypi depName=yamllint
@@ -25,7 +25,7 @@ env:
   # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
   TERRAFORM_VERSION: 1.14.8
   # renovate: datasource=github-releases depName=terraform-linters/tflint
-  TFLINT_VERSION: v0.54.0
+  TFLINT_VERSION: v0.66.0
 
 jobs:
   secrets:
@@ -74,16 +74,22 @@ jobs:
         with:
           tflint_version: ${{ env.TFLINT_VERSION }}
 
+      - name: terraform validate (each root stack)
+        run: |
+          for stack in infra/terraform/*/; do
+            [[ "$stack" == */modules/ ]] && continue
+            echo "::group::validate $stack"
+            terraform -chdir="$stack" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$stack" validate
+            echo "::endgroup::"
+          done
+
       - name: tflint
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if git ls-files '*.tf' | grep -q .; then
-            tflint --init
-            tflint --recursive
-          else
-            echo "No Terraform files yet; skipping."
-          fi
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl"
 
       - name: trivy config (IaC misconfiguration)
         run: >
