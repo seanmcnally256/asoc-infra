@@ -2,7 +2,7 @@
 # that catch real AWS account IDs (not secrets, but not for publishing).
 # Example IDs used in docs and placeholders are allowlisted.
 
-title = "secops-cluster"
+title = "asoc-infra"
 
 [extend]
 useDefault = true

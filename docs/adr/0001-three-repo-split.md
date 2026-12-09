@@ -1,6 +1,6 @@
 # ADR-0001: Split the project into three repositories
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0008 (four repositories, renamed `asoc-*`)
 - **Date:** 2026-12-08
 
 ## Context
