@@ -22,10 +22,11 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `scripts/doctor.sh` (reports missing tools and versions, incl. the AWS Session Manager plugin; installs nothing)
 - [x] `docs/adr/` with ADR template, ADR-0001 (three-repo split), ADR-0002 (single AWS account)
 - [x] `docs/architecture.md` and `docs/cost.md` stubs
-- [x] Branch pushed and PR #1 opened
-- [ ] Owner: install the Renovate GitHub App on this repo
+- [x] Branch pushed, PR #1 opened and merged (2026-12-09)
+- [ ] Owner: install the Renovate GitHub App on this repo (browser-only step)
+- [ ] Owner: local Python new enough for the shellcheck pre-commit hook (see decision log)
 - [x] **Accept:** CI green on the scaffolded repo (2026-12-09: secret scan over 9 commits clean; self-test flagged the fake key and the non-example account ID and passed the example ID; all lint steps pass)
-- [ ] **Accept:** pre-commit blocks a planted fake key (Owner runs once `pre-commit` is installed; result recorded below)
+- [x] **Accept:** pre-commit blocks a planted fake key (2026-12-09: on a throwaway branch, the gitleaks hook flagged a generated `AKIA...` key and the commit exited 1; branch and file deleted)
 
 ## Phase 1: AWS foundation (Terraform, single account, us-east-1)
 
@@ -102,3 +103,5 @@ None at the moment.
 | 2026-12-08 | The handoff/planning document stays out of git (`.gitignore`). | It contains personal context not meant for a public repo; the decisions it drives are recorded here and in ADRs. | Owner |
 | 2026-12-08 | `.sops.yaml` moved from Phase 0 to Phase 2. | It needs the real age public key; a placeholder would be a broken config sitting in the repo. | — |
 | 2026-12-08 | Tool versions pinned in Phase 0: Terraform 1.14.8 (matches the Owner's local install), gitleaks v8.21.2, trivy 0.57.1, actionlint 1.7.4, yamllint 1.35.1, tflint v0.54.0, pre-commit-hooks v5.0.0, shellcheck-py v0.10.0.1, pre-commit-terraform v1.96.2, actions/checkout v4, setup-terraform v3, setup-tflint v4. | Except Terraform, these are known-good releases chosen from memory, without checking upstream (no GitHub access this session). They are likely behind current; Renovate raises them and pins actions to commit digests once installed. The first CI run confirms they resolve. | To verify on first CI run |
+| 2026-12-09 | PR #1 (Phase 0) merged by the coding agent. | One-off: the Owner explicitly approved this merge. The default stays: the Owner merges. | Owner |
+| 2026-12-09 | Local pre-commit runs on the Owner's Python 3.8.5 (pre-commit 3.5.0), but the shellcheck hook cannot install: Python 3.8.5 (OpenSSL 1.1.1g) fails TLS verification for `github.com`. Hooks fail closed until fixed; `SKIP=shellcheck` was used only for the acceptance test commit. CI is unaffected. | Fix: a current Python for local tooling (3.12 is needed for `secops-platform` anyway). | Owner to decide |
