@@ -46,3 +46,15 @@ variable "k3s_version" {
   # renovate: datasource=github-releases depName=k3s-io/k3s
   default = "v1.37.3+k3s1"
 }
+
+variable "gitops_repository" {
+  description = "Repository Flux syncs the cluster from (ADR-0009). Public, so the node needs no Git credentials."
+  type        = string
+  default     = "https://github.com/seanmcnally256/asoc-cluster"
+}
+
+variable "gitops_path" {
+  description = "This cluster's directory in the GitOps repository."
+  type        = string
+  default     = "clusters/lab"
+}
