@@ -1,6 +1,6 @@
 # ADR-0003: Terraform state in S3, split into three stacks
 
-- **Status:** Accepted
+- **Status:** Accepted (state location of `bootstrap` amended by ADR-0007)
 - **Date:** 2026-12-09
 
 ## Context
@@ -13,7 +13,7 @@ Three root stacks under `infra/terraform/`:
 
 | Stack | Lifetime | Contents | State |
 |---|---|---|---|
-| `bootstrap` | permanent | state bucket and its KMS key | local file (gitignored) |
+| `bootstrap` | permanent | state bucket and its KMS key; CI roles (ADR-0007) | S3, in the bucket it creates (originally a local file; moved by ADR-0007) |
 | `foundation` | long-lived, survives teardown | CloudTrail trail, locked archive bucket, KMS key, alerts topic, budget | S3 |
 | `lab` | destroyable | network, k3s node, EventBridge rule, SQS queues, ingest role | S3 |
 
@@ -26,10 +26,10 @@ Three root stacks under `infra/terraform/`:
 
 - **Local state for everything:** simplest, but state is lost with the laptop.
 - **One stack:** `terraform destroy` would fail on the locked archive bucket, and rebuilding the node would risk the logging configuration.
-- **Bootstrap state migrated into its own bucket:** possible, but it adds a two-step first run for one bucket that can simply be re-imported.
+- **Bootstrap state migrated into its own bucket:** originally rejected as a two-step first run for one bucket. Adopted by ADR-0007 once the stack also held the CI roles and CI needed to plan it.
 
 ## Consequences
 
-- If the bootstrap stack's local state is lost, recover with `terraform import aws_s3_bucket.state asoc-tfstate-<account>-<region>` (and the same for its other resources); nothing in AWS is affected.
+- A first deploy into a new account applies `bootstrap` with local state, then runs `scripts/tf.sh bootstrap init -migrate-state` to move it into the bucket.
 - Order matters on first deploy: bootstrap, then foundation, then lab. Teardown is the reverse, and normally stops at `lab`.
 - The state bucket has `prevent_destroy`; removing it is a deliberate code change.

@@ -1,4 +1,4 @@
-# Terraform state bucket for the foundation and lab stacks.
+# Terraform state bucket for every stack (this one included). The CI roles are in ci.tf.
 
 data "aws_caller_identity" "current" {}
 

@@ -64,8 +64,9 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 ### Gates (Owner approval required)
 - [x] AWS credentials for the account configured on the Owner's machine (`aws login`, temporary credentials; see decision log)
 - [x] bootstrap: plan shown and approved, then applied (2026-12-09; re-plan shows no changes)
-- [ ] foundation: plan shown and approved, then applied; alert subscription confirmed by email
-- [ ] lab: plan shown and approved, then applied
+- [x] bootstrap CI roles (ADR-0007): plan shown and approved, applied by hand; state migrated into the bucket
+- [ ] foundation: plan reviewed on the PR, applied by CI on merge; alert subscription confirmed by email
+- [ ] lab: plan reviewed on the PR, applied by CI on merge
 
 ### Acceptance
 - [ ] `terraform plan` clean for all stacks
@@ -73,6 +74,19 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [ ] `kubectl get nodes` works from the Owner's machine with no inbound ports open
 - [ ] Budget alarm exists
 - [x] `docs/cost.md` written (estimate; measured figures after a week)
+
+---
+
+## Terraform CI/CD (ADR-0007)
+
+- [x] `asoc-gha-plan` (read-only) and `asoc-gha-apply` (admin minus trust root) roles via GitHub OIDC, in `bootstrap`
+- [x] `.github/workflows/terraform.yml`: plan on PRs (comment), apply on merge (environment `aws`), daily drift check
+- [x] `scripts/ci-terraform.sh` (plan all stacks redacted; apply refuses while bootstrap has changes)
+- [x] `lab` no longer looks up the alerts topic, so both stacks plan in one PR
+- [x] bootstrap applied with the CI roles, state migrated to S3
+- [x] GitHub: repository secrets, `aws` environment (main only) with its secret, ruleset on `main` (no bypass)
+- [x] First PR shows the plan comment (redaction checked: no account ID or email in the comment or job log)
+- [ ] First merge applies foundation and lab
 
 ---
 
@@ -122,3 +136,7 @@ None at the moment.
 | 2026-12-09 | The AWS account was created through AWS's new sign-up experience ("projects"): each project is a member account in an organization AWS creates, with AWS-managed SCPs. The Owner upgraded to the paid plan and activated advanced features (both irreversible), then edited the project SCP to remove the `UsEast1Partitional` statement, which denied most services (EC2, CloudTrail, EventBridge, SQS) in us-east-1. `RegionFloor` (only us-east-1, us-east-2, us-west-2) and the other statements are kept. AWS spend limits no longer apply after activation, so the $50 Budget alerts are the cost guard. | Verified with read-only CLI checks and an EC2 `RunInstances` dry run in us-east-1 before and after the edit. Sources: AWS Account Management docs (sign-in-new, scps-and-rcps-for-projects, activate-advanced-features, remove-org-policies). | Owner |
 | 2026-12-09 | CLI access uses `aws login` (temporary credentials from the console sign-in, named profile); no IAM users or access keys. Terraform AWS provider 6.75 reads these credentials (bootstrap plan ran). AWS CLI upgraded to 2.43.4 (winget) with Owner approval. | No long-lived keys; IAM users with console passwords are blocked by the project SCP anyway. | Owner |
 | 2026-12-09 | Naming: `asoc-<component>`; buckets add `-<account>-<region>`; tags `Project`, `Stack`, `ManagedBy`, `Repository`, and the guard-rail tag `asoc:protected`. Replaces `secops-*` names and `lab:*` tags before anything was applied. | Common AWS practice (type is in the ARN, metadata in tags); one `asoc-*` pattern scopes IAM and the attacker-role deny. | Owner approved; ADR-0006 |
+| 2026-12-09 | Terraform is applied by hand from `main` after merge (Owner approves each plan); CI plan/apply comes later. | Infrastructure is still changing; the CI apply role needs its own design and ADR. | Owner (superseded the same day, below) |
+| 2026-12-09 | All Terraform changes go through PRs: plan on the PR, apply by CI on merge, no manual applies of foundation or lab. The merge is the human gate (no environment reviewer); `main` is protected by a ruleset with no bypass. `bootstrap` is the trust root, applied by hand only, and its state moves into the state bucket. | Owner wants merge-to-deploy with no manual steps; the apply role must not edit its own access. | Owner; ADR-0007 |
+| 2026-12-09 | `scripts/tf.sh` exports the AWS CLI's resolved credentials to Terraform. | Terraform 1.14's S3 backend cannot read `aws login` sessions, though the AWS provider can. | — |
+| 2026-12-09 | CI roles trust GitHub's immutable OIDC subject (`repo:<owner>@<id>/<repo>@<id>:...`), which this repository uses by default. | The plain `repo:<owner>/<repo>` subject never matched; the IDs also block a renamed or re-created repository. Source: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. | ADR-0007 |

@@ -8,9 +8,10 @@ terraform {
     }
   }
 
-  # Local state on purpose: this stack creates the bucket every other stack
-  # stores its state in. It holds one bucket whose name is deterministic, so
-  # lost local state is recovered with `terraform import`. See ADR-0003.
+  # Stored in the bucket this stack creates (key bootstrap/terraform.tfstate).
+  # The very first apply runs with local state and is then migrated with
+  # `scripts/tf.sh bootstrap init -migrate-state`. See ADR-0003 and ADR-0007.
+  backend "s3" {}
 }
 
 provider "aws" {

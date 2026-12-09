@@ -1,9 +1,15 @@
 # Destroyable part of the lab: network, k3s node and the ingest hot path.
 # Depends on the foundation stack (the trail that feeds EventBridge, and the
-# alerts topic), found by name.
+# alerts topic). The topic ARN is built from its name rather than looked up,
+# so this stack can be planned before foundation exists (CI plans both in one
+# pull request and applies foundation first).
 
-data "aws_sns_topic" "alerts" {
-  name = "${var.project}-alerts"
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+data "aws_region" "current" {}
+
+locals {
+  alerts_topic_arn = "arn:${data.aws_partition.current.partition}:sns:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:${var.project}-alerts"
 }
 
 module "network" {
@@ -24,7 +30,7 @@ module "node" {
   cpu_credits        = var.cpu_credits
   root_volume_gb     = var.root_volume_gb
   k3s_version        = var.k3s_version
-  alarm_topic_arn    = data.aws_sns_topic.alerts.arn
+  alarm_topic_arn    = local.alerts_topic_arn
 }
 
 module "ingest" {

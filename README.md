@@ -50,33 +50,55 @@ scripts/doctor.sh      # reports which tools are missing; installs nothing
 pre-commit install     # secret scanning and linting before every commit
 ```
 
-## Deploy the AWS foundation
+## Deploy
 
-Use credentials for the AWS account in your shell (for example `export AWS_PROFILE=...`). Every apply is reviewed first: run `plan`, read it, then apply the saved plan.
+Every change reaches AWS through a pull request ([ADR-0007](docs/adr/0007-terraform-ci-cd.md)):
+
+1. Open a PR. The `terraform plan` check plans every stack and comments the plan on the PR.
+2. Read the plan, then merge. Merging to `main` applies `foundation`, then `lab`.
+3. A daily check fails if AWS has drifted from `main`.
+
+`main` accepts changes only through pull requests with passing checks. Nobody applies `foundation` or `lab` by hand.
+
+### First-time setup in a new account (once, by hand)
+
+`bootstrap` is the trust root: the state bucket, its key, and the roles GitHub Actions uses. CI plans it but never applies it.
 
 ```sh
-# 1. State bucket (once per account)
-scripts/tf.sh bootstrap init
-scripts/tf.sh bootstrap plan -out=tfplan && scripts/tf.sh bootstrap apply tfplan
+# With admin credentials for the account (for example `aws login`, then export AWS_PROFILE=...).
+# Comment out `backend "s3" {}` in infra/terraform/bootstrap/versions.tf for this first apply only.
+terraform -chdir=infra/terraform/bootstrap init
+terraform -chdir=infra/terraform/bootstrap plan -out=tfplan    # review
+terraform -chdir=infra/terraform/bootstrap apply tfplan
+# Restore the backend block, then move the state into the new bucket:
+scripts/tf.sh bootstrap init -migrate-state
+```
 
-# 2. Long-lived: CloudTrail, locked archive, alerts, budget
-cp infra/terraform/foundation/terraform.tfvars.example infra/terraform/foundation/terraform.tfvars   # set alert_email
-scripts/tf.sh foundation init
-scripts/tf.sh foundation plan -out=tfplan && scripts/tf.sh foundation apply tfplan
-#    Then confirm the subscription email AWS sends to alert_email.
+Then, in the GitHub repository:
 
-# 3. Destroyable: network, k3s node, ingest queue
-scripts/tf.sh lab init
-scripts/tf.sh lab plan -out=tfplan && scripts/tf.sh lab apply tfplan
+- **Secrets:**
+  - `AWS_PLAN_ROLE_ARN` and `ALERT_EMAIL` as repository secrets.
+  - `AWS_APPLY_ROLE_ARN` as a secret of an environment named `aws`, restricted to the `main` branch.
+  - The role ARNs are bootstrap outputs (`scripts/tf.sh bootstrap output`).
+- **Ruleset on `main`:**
+  - require a pull request;
+  - require the `secret scan`, `lint` and `terraform plan` checks, with the branch up to date;
+  - block force pushes and deletion, with no bypass.
 
-# 4. Check it
+Later changes to `bootstrap` go through a PR as well, followed by a manual apply.
+
+### After the first apply
+
+```sh
 scripts/verify-ingest.sh          # CloudTrail -> EventBridge -> SQS latency
 scripts/node.sh kubeconfig        # fetch the kubeconfig over SSM
 scripts/node.sh tunnel            # in a second terminal
 KUBECONFIG=~/.kube/asoc.yaml kubectl get nodes
 ```
 
-Day to day: `scripts/node.sh down` when you stop working and `scripts/node.sh up` when you start. Running 24/7 costs more than the $50 budget ([docs/cost.md](docs/cost.md)). Teardown is `scripts/tf.sh lab destroy`; the foundation stack is meant to stay.
+Confirm the subscription email AWS sends to the alert address.
+
+Day to day: run `scripts/node.sh down` when you stop working and `scripts/node.sh up` when you start. Stopping and starting the node is not a Terraform change. Running 24/7 costs more than the $50 budget ([docs/cost.md](docs/cost.md)). Teardown is a PR that removes the lab stack's resources. The foundation stack is meant to stay.
 
 ## Security
 
