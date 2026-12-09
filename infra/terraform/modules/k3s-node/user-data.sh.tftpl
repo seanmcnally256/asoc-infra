@@ -1,5 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC2154 # k3s_version* and gitops_* placeholders are Terraform template variables
+# shellcheck disable=SC2154 # k3s_*, cluster/service CIDR and gitops_* placeholders are Terraform template variables
 # First-boot setup for the k3s node: install k3s, then hand the cluster to Flux.
 # Rendered by Terraform; contains no secrets.
 # Output is kept in /var/log/asoc-bootstrap.log.
@@ -12,6 +12,9 @@ mkdir -p /etc/rancher/k3s
 cat >/etc/rancher/k3s/config.yaml <<'EOF'
 # Kubeconfig readable by root only; operators fetch it over SSM.
 write-kubeconfig-mode: "0600"
+# Pod and service networks, set explicitly; Terraform checks they miss the VPC.
+cluster-cidr: "${cluster_cidr}"
+service-cidr: "${service_cidr}"
 # Encrypt Secrets at rest in the k3s datastore.
 secrets-encryption: true
 # Nothing is exposed publicly, so no ingress controller or service load balancer.

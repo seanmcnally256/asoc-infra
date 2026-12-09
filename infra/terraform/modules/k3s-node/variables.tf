@@ -8,6 +8,23 @@ variable "subnet_id" {
   type        = string
 }
 
+variable "vpc_cidr" {
+  description = "CIDR of the node's VPC; checked against the cluster's pod and service ranges."
+  type        = string
+}
+
+variable "cluster_cidr" {
+  description = "Pod network (k3s cluster-cidr). Must not overlap the VPC."
+  type        = string
+  default     = "10.42.0.0/16"
+}
+
+variable "service_cidr" {
+  description = "Service network (k3s service-cidr). Must not overlap the VPC."
+  type        = string
+  default     = "10.43.0.0/16"
+}
+
 variable "security_group_ids" {
   description = "Security groups for the node."
   type        = list(string)
