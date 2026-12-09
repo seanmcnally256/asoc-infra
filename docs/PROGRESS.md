@@ -37,8 +37,8 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] EventBridge: CloudTrail events need a logging trail; read-only management events need rule state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` and a trail logging reads; accepted by provider 6.75.0 (`terraform validate`); pattern matches on `detail-type` only, so no `aws.*` wildcard is needed
 - [x] EventBridge to SQS: queue policy scoped by `aws:SourceArn`; SSE-SQS (no KMS key policy needed); one DLQ serves both the EventBridge target and the queue's redrive
 - [x] Vector `aws_sqs` source supports `auth.assume_role` (role ARN, optional session name and external ID), using the default credential chain (instance profile) as the base
-- [ ] Pod access to IMDSv2 (hop limit 2 set) and blocking it with NetworkPolicy `ipBlock.except` on k3s: test in Phase 2
-- [~] k3s stable channel is v1.37.3+k3s1 (update.k3s.io); embedded NetworkPolicy controller and local-path across stop/start: test in Phase 2
+- [x] Pod access to IMDSv2 (hop limit 2 set) and blocking it with NetworkPolicy on k3s: confirmed in Phase 2 (a pod with no policies reaches it; default deny and `ipBlock.except` block it)
+- [x] k3s stable channel is v1.37.3+k3s1 (update.k3s.io); embedded NetworkPolicy controller enforces ingress and egress, and a local-path volume survives a stop/start (Phase 2)
 - [~] SSM: agent ships on Canonical Ubuntu 24.04 AMIs; port forwarding (`AWS-StartPortForwardingSession`) and kubeconfig streaming (`AWS-StartNonInteractiveCommand`): confirm at lab apply
 - [x] EC2: T3/T3a default to unlimited credits (set explicitly anyway); AMI from Canonical's public SSM parameter; t3a.xlarge $0.1504/hour; prices in `docs/cost.md`
 - [x] AWS Budgets publishing to a KMS-encrypted SNS topic needs a key-policy grant for `budgets.amazonaws.com` (added)
@@ -104,10 +104,11 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [ ] Renovate installed on `asoc-cluster` (Owner: GitHub App settings, if not installed for all repositories)
 
 ### Acceptance
-- [ ] Node rebuilt by CI on merge; Flux installed from first boot with no manual step
-- [ ] `scripts/verify-cluster.sh` passes: Flux ready; namespaces enforce `restricted`; from `soc-agents`, DNS works and the metadata service, internet, Kubernetes API and other namespaces are blocked; Flux reaches the internet but not the metadata service
-- [ ] Pod access to IMDSv2 blocked by NetworkPolicy on k3s (Phase 1 open item)
-- [ ] local-path volume survives a node stop/start (Phase 1 open item)
+- [x] Node rebuilt by CI on merge; Flux installed from first boot with no manual step (2026-12-09, after the VPC fix in #20/#21)
+- [x] `scripts/verify-cluster.sh` passes, also after a stop/start (2026-12-09): Flux ready; namespaces enforce `restricted` and reject a privileged pod; from `soc-agents`, DNS works and the metadata service, internet, Kubernetes API and other namespaces are blocked; Flux reaches the internet but not the metadata service; a pod in a namespace with no policies does reach the metadata service (control)
+- [x] Pod access to IMDSv2 blocked by NetworkPolicy on k3s (Phase 1 open item)
+- [x] local-path volume survives a node stop/start (2026-12-09: marker file kept its original timestamp; Phase 1 open item)
+- [ ] `kubectl` from the Owner's machine through `scripts/node.sh tunnel` (needs the Session Manager plugin installed locally)
 
 ---
 
@@ -172,3 +173,4 @@ None at the moment.
 | 2026-12-09 | Network baseline: default-deny plus DNS in every SOC namespace and `default`; metadata access is guarded in CI rather than by a separate deny policy. | NetworkPolicies cannot deny; one broad allow would undo a "block metadata" policy, so the check has to look at every policy. | ADR-0009 |
 | 2026-12-09 | VPC moved from `10.42.0.0/24` to `10.10.0.0/24`; k3s pod and service ranges set explicitly (`10.42.0.0/16`, `10.43.0.0/16`); a Terraform precondition on the node rejects any overlap. | The first VPC sat inside k3s's default pod range, so the node's own address and the VPC DNS resolver were in the pod network: pods could not reach the API server, DNS or the internet. This, not a start-up race, caused the Phase 1 local-path restarts. Found by `verify-cluster.sh` on the first Flux boot. | Observed |
 | 2026-12-09 | The internet gateway is now replaced whenever its VPC is (`replace_triggered_by`). During the VPC move it was updated in place instead, stayed attached to the old VPC, and blocked its deletion for 20 minutes; the coding agent detached it by hand to unblock the apply, and the next apply re-attached it. | An in-place `vpc_id` change cannot detach from a VPC that Terraform deletes first. The one manual step is recorded here. | Observed |
+| 2026-12-09 | `verify-cluster.sh` matches on captured output instead of `cmd \| grep` and includes a no-policy control namespace. | Under `pipefail`, a reachable endpoint answering with an HTTP error (the metadata service's 401) made `wget \| grep` fail, which would have read as "blocked". The control shows the check does see metadata access when nothing blocks it. | Observed |
