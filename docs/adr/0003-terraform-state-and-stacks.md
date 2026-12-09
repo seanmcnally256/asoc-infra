@@ -18,7 +18,7 @@ Three root stacks under `infra/terraform/`:
 | `lab` | destroyable | network, k3s node, EventBridge rule, SQS queues, ingest role | S3 |
 
 - The state bucket is versioned, encrypted with a dedicated KMS key, blocks public access and denies non-TLS requests. Locking uses Terraform's native S3 lock file (`use_lockfile`, Terraform 1.10+), so no DynamoDB table is needed.
-- The bucket name is derived from the account ID (`secops-tfstate-<account>`), so `scripts/tf.sh` can configure the backend from a fresh clone without reading the bootstrap stack's state.
+- The bucket name is derived from the account ID (`asoc-tfstate-<account>-<region>`), so `scripts/tf.sh` can configure the backend from a fresh clone without reading the bootstrap stack's state.
 - The `lab` stack finds foundation resources by name (the alerts topic) rather than reading foundation's state, so the two stacks share no state access.
 - Provider versions are pinned with committed lock files covering Linux, Windows and macOS.
 
@@ -30,6 +30,6 @@ Three root stacks under `infra/terraform/`:
 
 ## Consequences
 
-- If the bootstrap stack's local state is lost, recover with `terraform import aws_s3_bucket.state secops-tfstate-<account>` (and the same for its other resources); nothing in AWS is affected.
+- If the bootstrap stack's local state is lost, recover with `terraform import aws_s3_bucket.state asoc-tfstate-<account>-<region>` (and the same for its other resources); nothing in AWS is affected.
 - Order matters on first deploy: bootstrap, then foundation, then lab. Teardown is the reverse, and normally stops at `lab`.
 - The state bucket has `prevent_destroy`; removing it is a deliberate code change.

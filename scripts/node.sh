@@ -6,17 +6,17 @@
 #   status       show the node's state
 #   up           start the node and wait until it is running
 #   down         stop the node (EBS is kept; compute and public IPv4 stop billing)
-#   kubeconfig   fetch the admin kubeconfig to ~/.kube/secops.yaml
+#   kubeconfig   fetch the admin kubeconfig to ~/.kube/asoc.yaml
 #   tunnel       forward localhost:6443 to the k3s API (leave it running)
 #   shell        open an interactive shell on the node
 #
 # Needs the AWS CLI with the Session Manager plugin, and your AWS credentials.
-# The node is found by its Name tag (default secops-k3s; set NODE_NAME).
+# The node is found by its Name tag (default asoc-k3s-01; set NODE_NAME).
 set -euo pipefail
 
-node_name="${NODE_NAME:-secops-k3s}"
+node_name="${NODE_NAME:-asoc-k3s-01}"
 local_port="${LOCAL_PORT:-6443}"
-kubeconfig_path="${KUBECONFIG_PATH:-$HOME/.kube/secops.yaml}"
+kubeconfig_path="${KUBECONFIG_PATH:-$HOME/.kube/asoc.yaml}"
 
 usage() {
   sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
@@ -84,11 +84,11 @@ cmd_kubeconfig() {
     sed -n '/^apiVersion:/,$p' |
     sed '/^Exiting session/,$d' |
     sed "s#server: https://127.0.0.1:6443#server: https://127.0.0.1:${local_port}#" |
-    sed -E 's/^([[:space:]-]*(name|cluster|user|current-context):) default$/\1 secops/' >"$kubeconfig_path"
+    sed -E 's/^([[:space:]-]*(name|cluster|user|current-context):) default$/\1 asoc/' >"$kubeconfig_path"
 
   if ! grep -q '^apiVersion:' "$kubeconfig_path"; then
     rm -f "$kubeconfig_path"
-    echo "Could not read the kubeconfig. Has k3s finished installing? (see /var/log/secops-bootstrap.log on the node)" >&2
+    echo "Could not read the kubeconfig. Has k3s finished installing? (see /var/log/asoc-bootstrap.log on the node)" >&2
     exit 1
   fi
   echo "Wrote ${kubeconfig_path}. In another terminal run: scripts/node.sh tunnel"

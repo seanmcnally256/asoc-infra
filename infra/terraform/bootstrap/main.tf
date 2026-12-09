@@ -4,7 +4,7 @@ data "aws_caller_identity" "current" {}
 
 locals {
   # Deterministic name so scripts/tf.sh can find it without this stack's state.
-  bucket_name = "${var.name_prefix}-tfstate-${data.aws_caller_identity.current.account_id}"
+  bucket_name = "${var.project}-tfstate-${data.aws_caller_identity.current.account_id}-${var.region}"
 }
 
 resource "aws_s3_bucket" "state" {
@@ -43,13 +43,13 @@ resource "aws_s3_bucket_versioning" "state" {
 # State can contain sensitive values, so it is encrypted with a dedicated key.
 # Access is granted through IAM (the key policy delegates to the account).
 resource "aws_kms_key" "state" {
-  description             = "${var.name_prefix} Terraform state"
+  description             = "${var.project} Terraform state"
   enable_key_rotation     = true
   deletion_window_in_days = 30
 }
 
 resource "aws_kms_alias" "state" {
-  name          = "alias/${var.name_prefix}-tfstate"
+  name          = "alias/${var.project}-tfstate"
   target_key_id = aws_kms_key.state.key_id
 }
 

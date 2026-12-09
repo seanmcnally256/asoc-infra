@@ -14,7 +14,7 @@ timeout_s="${1:-300}"
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 queue_url="$("$repo_root/scripts/tf.sh" lab output -raw ingest_queue_url)"
-user="secops-ingest-probe-$(date +%s)"
+user="asoc-ingest-probe-$(date +%s)"
 
 # shellcheck disable=SC2317 # invoked by the EXIT trap
 cleanup() {
@@ -28,7 +28,7 @@ trap cleanup EXIT
 
 start=$(date +%s)
 aws iam create-user --user-name "$user" \
-  --tags Key=lab:purpose,Value=ingest-probe >/dev/null
+  --tags Key=asoc:purpose,Value=ingest-probe >/dev/null
 echo "Created ${user}; watching ${queue_url} for its CreateUser event (up to ${timeout_s}s)..."
 
 # Received messages stay invisible for 30s and then return to the queue, so

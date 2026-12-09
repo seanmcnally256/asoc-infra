@@ -73,7 +73,7 @@ scripts/tf.sh lab plan -out=tfplan && scripts/tf.sh lab apply tfplan
 scripts/verify-ingest.sh          # CloudTrail -> EventBridge -> SQS latency
 scripts/node.sh kubeconfig        # fetch the kubeconfig over SSM
 scripts/node.sh tunnel            # in a second terminal
-KUBECONFIG=~/.kube/secops.yaml kubectl get nodes
+KUBECONFIG=~/.kube/asoc.yaml kubectl get nodes
 ```
 
 Day to day: `scripts/node.sh down` when you stop working and `scripts/node.sh up` when you start. Running 24/7 costs more than the $50 budget ([docs/cost.md](docs/cost.md)). Teardown is `scripts/tf.sh lab destroy`; the foundation stack is meant to stay.

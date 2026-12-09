@@ -18,10 +18,11 @@ provider "aws" {
 
   default_tags {
     tags = {
-      "lab:project"    = var.name_prefix
-      "lab:stack"      = "bootstrap"
-      "lab:protected"  = "true"
-      "lab:managed-by" = "terraform"
+      Project          = var.project
+      Stack            = "bootstrap"
+      ManagedBy        = "terraform"
+      Repository       = "secops-cluster"
+      "asoc:protected" = "true"
     }
   }
 }

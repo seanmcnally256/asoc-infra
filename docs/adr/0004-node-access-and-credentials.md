@@ -15,7 +15,7 @@ The cluster runs on one EC2 instance. Operators need `kubectl` and occasionally 
 - `kubeconfig` streams `/etc/rancher/k3s/k3s.yaml` over a session (`AWS-StartNonInteractiveCommand`) instead of Run Command, so the admin credential is not stored in SSM command history.
 - `shell` opens an interactive session.
 
-**Credentials.** The node role has `AmazonSSMManagedInstanceCore` plus permission to assume one role, `secops-ingest-reader`, which can only receive, delete and change visibility on the ingest queue. IMDSv2 is required with a hop limit of 2, which lets pods reach the metadata endpoint; Phase 2 adds a NetworkPolicy that blocks `169.254.169.254` for every namespace except Vector's.
+**Credentials.** The node role has `AmazonSSMManagedInstanceCore` plus permission to assume one role, `asoc-ingest-reader`, which can only receive, delete and change visibility on the ingest queue. IMDSv2 is required with a hop limit of 2, which lets pods reach the metadata endpoint; Phase 2 adds a NetworkPolicy that blocks `169.254.169.254` for every namespace except Vector's.
 
 ## Alternatives considered
 

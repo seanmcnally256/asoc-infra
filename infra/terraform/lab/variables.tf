@@ -4,10 +4,10 @@ variable "region" {
   default     = "us-east-1"
 }
 
-variable "name_prefix" {
-  description = "Prefix for resource names and the lab:project tag. Must match the foundation stack."
+variable "project" {
+  description = "Short project code: prefixes every resource name and sets the Project tag. Must match the foundation stack."
   type        = string
-  default     = "secops"
+  default     = "asoc"
 }
 
 variable "availability_zone" {
