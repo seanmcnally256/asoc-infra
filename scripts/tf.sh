@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs Terraform for one stack, wiring the foundation and lab stacks to the
-# S3 state bucket created by the bootstrap stack.
+# Runs Terraform for one stack, wiring it to the S3 state bucket created by the
+# bootstrap stack (which keeps its own state there too).
 #
 # Usage: scripts/tf.sh <bootstrap|foundation|lab> <terraform command> [args...]
 #   scripts/tf.sh foundation init
@@ -44,7 +44,7 @@ if [[ -z "${AWS_ACCESS_KEY_ID:-}" ]] && command -v aws >/dev/null; then
   unset creds
 fi
 
-if [[ "$1" == "init" && "$stack" != "bootstrap" ]]; then
+if [[ "$1" == "init" ]]; then
   shift
   if [[ -z "${TF_STATE_BUCKET:-}" ]]; then
     account_id="$(aws sts get-caller-identity --query Account --output text)"

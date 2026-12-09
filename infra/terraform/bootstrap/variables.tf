@@ -15,3 +15,15 @@ variable "state_version_retention_days" {
   type        = number
   default     = 90
 }
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose workflows may assume the CI roles."
+  type        = string
+  default     = "seanmcnally256/secops-cluster"
+}
+
+variable "github_apply_environment" {
+  description = "GitHub environment that gates the apply role. Restricted to the main branch in the repository settings."
+  type        = string
+  default     = "aws"
+}

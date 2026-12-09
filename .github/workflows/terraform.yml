@@ -1,0 +1,113 @@
+name: terraform
+
+# Every change reaches AWS through a pull request (ADR-0007):
+# - pull_request: plan every stack with the read-only role; post the plan on the PR.
+# - push to main: apply foundation, then lab, with the apply role (environment "aws").
+# - schedule: plan from main; fail if AWS has drifted from the code.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 7 * * *"
+
+permissions: {}
+
+env:
+  AWS_REGION: us-east-1
+  # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
+  TERRAFORM_VERSION: 1.17.3
+
+jobs:
+  plan:
+    name: terraform plan
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # One plan per PR at a time (a new push cancels the old plan). Plans never
+    # take the state lock, so they can run beside an apply.
+    concurrency:
+      group: terraform-plan-${{ github.event.pull_request.number || 'drift' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          role-session-name: gha-plan-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Plan all stacks
+        env:
+          TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+          PLAN_SUMMARY: ${{ runner.temp }}/plan.md
+          DRIFT_CHECK: ${{ github.event_name == 'schedule' }}
+        run: |
+          if [[ "$DRIFT_CHECK" == "true" ]]; then
+            scripts/ci-terraform.sh plan --fail-on-changes
+          else
+            scripts/ci-terraform.sh plan
+          fi
+
+      - name: Publish plan
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PLAN_SUMMARY: ${{ runner.temp }}/plan.md
+        run: |
+          [[ -f "$PLAN_SUMMARY" ]] || exit 0
+          cat "$PLAN_SUMMARY" >>"$GITHUB_STEP_SUMMARY"
+          if [[ -n "$PR_NUMBER" ]]; then
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --edit-last --create-if-none --body-file "$PLAN_SUMMARY"
+          fi
+
+  apply:
+    name: terraform apply
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: aws
+    # Applies run one at a time, in merge order, and are never cancelled.
+    concurrency:
+      group: terraform-main
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          role-session-name: gha-apply-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Apply foundation, then lab
+        env:
+          TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+        run: scripts/ci-terraform.sh apply
