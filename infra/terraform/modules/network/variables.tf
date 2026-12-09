@@ -6,7 +6,7 @@ variable "name" {
 variable "cidr_block" {
   description = "VPC CIDR. One small public subnet uses all of it."
   type        = string
-  default     = "10.42.0.0/24"
+  default     = "10.10.0.0/24"
 }
 
 variable "availability_zone" {

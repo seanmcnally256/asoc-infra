@@ -26,6 +26,7 @@ module "node" {
   name               = "${var.project}-k3s-01"
   subnet_id          = module.network.subnet_id
   security_group_ids = [module.network.node_security_group_id]
+  vpc_cidr           = var.vpc_cidr
   instance_type      = var.instance_type
   cpu_credits        = var.cpu_credits
   root_volume_gb     = var.root_volume_gb

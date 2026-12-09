@@ -17,9 +17,9 @@ variable "availability_zone" {
 }
 
 variable "vpc_cidr" {
-  description = "VPC CIDR."
+  description = "VPC CIDR. Must not overlap the cluster's pod or service ranges (checked by the node module)."
   type        = string
-  default     = "10.42.0.0/24"
+  default     = "10.10.0.0/24"
 }
 
 variable "instance_type" {

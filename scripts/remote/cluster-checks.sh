@@ -86,8 +86,9 @@ for ns in soc-ingest soc-data kagent soc-agents; do
   expect_ok "${ns} exists and enforces the restricted Pod Security Standard" \
     test "$(kubectl get namespace "$ns" -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce}')" = restricted
 done
+# Rejected by Pod Security admission specifically, not by any other error.
 privileged_pod_rejected() {
-  ! kubectl -n soc-agents apply --dry-run=server -f - <<EOF
+  kubectl -n soc-agents apply --dry-run=server -f - 2>&1 <<EOF | grep -q 'violates PodSecurity "restricted'
 apiVersion: v1
 kind: Pod
 metadata:
@@ -102,24 +103,32 @@ EOF
 }
 expect_ok "a privileged pod is rejected in soc-agents" privileged_pod_rejected
 
+# "Blocked" only means something if the probe runs and can reach what it is
+# allowed to, so each section starts with its probes and a positive control.
 echo "== Network baseline (soc-agents probe)"
-start_probe soc-data asoc-probe-target '["httpd", "-f", "-p", "8080"]'
-start_probe soc-agents asoc-probe
-target_ip="$(kubectl -n soc-data get pod asoc-probe-target -o jsonpath='{.status.podIP}')"
-
-expect_ok "cluster DNS resolves" \
-  kubectl -n soc-agents exec asoc-probe -- nslookup kubernetes.default.svc.cluster.local
-expect_blocked soc-agents asoc-probe "http://169.254.169.254/latest/meta-data/" \
-  "instance metadata service is blocked"
-expect_blocked soc-agents asoc-probe "http://1.1.1.1/" "internet is blocked"
-expect_blocked soc-agents asoc-probe "http://10.43.0.1:443/" "Kubernetes API is blocked"
-expect_blocked soc-agents asoc-probe "http://${target_ip}:8080/" "a pod in another namespace is blocked"
+if start_probe soc-data asoc-probe-target '["httpd", "-f", "-p", "8080"]' &&
+  start_probe soc-agents asoc-probe; then
+  result 0 "probe pods started"
+  target_ip="$(kubectl -n soc-data get pod asoc-probe-target -o jsonpath='{.status.podIP}')"
+  expect_ok "cluster DNS resolves (control)" \
+    kubectl -n soc-agents exec asoc-probe -- nslookup kubernetes.default.svc.cluster.local
+  expect_blocked soc-agents asoc-probe "http://169.254.169.254/latest/meta-data/" \
+    "instance metadata service is blocked"
+  expect_blocked soc-agents asoc-probe "http://1.1.1.1/" "internet is blocked"
+  expect_blocked soc-agents asoc-probe "http://10.43.0.1:443/" "Kubernetes API is blocked"
+  expect_blocked soc-agents asoc-probe "http://${target_ip}:8080/" "a pod in another namespace is blocked"
+else
+  result 1 "probe pods started"
+fi
 
 echo "== Flux egress (flux-system probe)"
-start_probe flux-system asoc-probe
-expect_reachable flux-system asoc-probe "http://1.1.1.1/" "internet is reachable (control)"
-expect_blocked flux-system asoc-probe "http://169.254.169.254/latest/meta-data/" \
-  "instance metadata service is blocked"
+if start_probe flux-system asoc-probe; then
+  expect_reachable flux-system asoc-probe "http://1.1.1.1/" "internet is reachable (control)"
+  expect_blocked flux-system asoc-probe "http://169.254.169.254/latest/meta-data/" \
+    "instance metadata service is blocked"
+else
+  result 1 "probe pod started"
+fi
 
 echo "== Node"
 node_reaches_metadata() {

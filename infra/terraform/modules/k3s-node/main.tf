@@ -2,9 +2,19 @@
 #
 # Access is through SSM Session Manager only (no SSH, no inbound ports).
 # IMDSv2 hop limit is 2 so that one pod (Vector) can use the node's role;
-# NetworkPolicy blocks the metadata endpoint for every other pod (Phase 2).
+# NetworkPolicy blocks the metadata endpoint for every other pod (ADR-0009).
 # The node role itself can do little: SSM, and assume the ingest role
 # (granted by the caller).
+
+# Two CIDRs overlap when they agree on the shorter of their two prefixes.
+locals {
+  cluster_ranges = [var.cluster_cidr, var.service_cidr]
+  cluster_overlaps_vpc = anytrue([
+    for range in local.cluster_ranges :
+    cidrhost("${split("/", var.vpc_cidr)[0]}/${min(split("/", var.vpc_cidr)[1], split("/", range)[1])}", 0) ==
+    cidrhost("${split("/", range)[0]}/${min(split("/", var.vpc_cidr)[1], split("/", range)[1])}", 0)
+  ])
+}
 
 data "aws_ssm_parameter" "ami" {
   name = var.ami_ssm_parameter
@@ -52,6 +62,8 @@ resource "aws_instance" "node" {
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
     k3s_version       = var.k3s_version
     k3s_version_url   = replace(var.k3s_version, "+", "%2B")
+    cluster_cidr      = var.cluster_cidr
+    service_cidr      = var.service_cidr
     gitops_repository = var.gitops_repository
     gitops_branch     = var.gitops_branch
     gitops_path       = var.gitops_path
@@ -87,6 +99,13 @@ resource "aws_instance" "node" {
 
   lifecycle {
     ignore_changes = [ami]
+
+    # An overlap misroutes pod traffic: pods lose the API server, DNS and the
+    # internet, because the node's own address falls inside the pod range.
+    precondition {
+      condition     = !local.cluster_overlaps_vpc
+      error_message = "vpc_cidr (${var.vpc_cidr}) overlaps the cluster's pod (${var.cluster_cidr}) or service (${var.service_cidr}) range."
+    }
   }
 }
 
