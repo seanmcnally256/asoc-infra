@@ -36,7 +36,7 @@ Images built in `secops-platform` are referenced here by digest. Why three repos
 ## Layout
 
 ```
-.github/workflows/   CI: secret scanning, linting, IaC checks
+.github/             CI workflows and helpers, Renovate config, security policy
 docs/                progress log, ADRs, architecture, cost
 scripts/             helper scripts (no manual one-off steps)
 infra/terraform/     AWS infrastructure (Phase 1)
@@ -54,7 +54,7 @@ Deployment instructions arrive with Phase 1.
 
 ## Security
 
-This is a lab that deliberately runs attack simulations. Don't deploy it into an AWS account that holds anything you care about. See [SECURITY.md](SECURITY.md).
+This is a lab that deliberately runs attack simulations. Don't deploy it into an AWS account that holds anything you care about. See [SECURITY.md](.github/SECURITY.md).
 
 ## License
 

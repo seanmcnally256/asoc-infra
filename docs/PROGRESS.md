@@ -9,7 +9,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 ## Phase 0: Repo scaffolding
 
 - [x] `LICENSE` (MIT, Sean McNally)
-- [x] `SECURITY.md` ("this is a lab"; how to report issues)
+- [x] `.github/SECURITY.md` ("this is a lab"; how to report issues)
 - [x] `README.md` skeleton (purpose, three-repo map, status)
 - [x] `.gitignore` (Terraform state and plans, `.terraform/`, `*.tfvars` except `*.tfvars.example`, kubeconfigs, age keys, decrypted secrets, `docs/HANDOFF.md`) and `.gitattributes` (LF line endings)
 - [x] `.editorconfig`
@@ -17,8 +17,8 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `.pre-commit-config.yaml` (gitleaks, `terraform fmt`, tflint, shellcheck, yamllint, whitespace/EOF hygiene)
 - [-] `.sops.yaml`: moved to Phase 2 (see decision log)
 - [x] `.github/workflows/ci.yml` (gitleaks over full history, actionlint, yamllint, shellcheck, terraform fmt, tflint, trivy config; no cloud credentials). `terraform validate` per stack is added in Phase 1.
-- [x] CI self-test: `scripts/ci/gitleaks-selftest.sh` plants a fake key and a non-example account ID in a temp dir and expects both flagged, and an example ID to pass
-- [x] Renovate config (pre-commit hooks, CI tool versions via annotations, GitHub Actions pinned to digests, Docker digests; Terraform providers picked up automatically)
+- [x] CI self-test: `.github/scripts/gitleaks-selftest.sh` plants a fake key and a non-example account ID in a temp dir and expects both flagged, and an example ID to pass
+- [x] `.github/renovate.json` (pre-commit hooks, CI tool versions via annotations, GitHub Actions pinned to digests, Docker digests; Terraform providers picked up automatically)
 - [x] `scripts/doctor.sh` (reports missing tools and versions, incl. the AWS Session Manager plugin; installs nothing)
 - [x] `docs/adr/` with ADR template, ADR-0001 (three-repo split), ADR-0002 (single AWS account)
 - [x] `docs/architecture.md` and `docs/cost.md` stubs

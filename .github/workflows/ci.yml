@@ -44,7 +44,7 @@ jobs:
           git --config /repo/.gitleaks.toml --redact --verbose --no-banner /repo
 
       - name: Self-test (scanner catches planted fakes)
-        run: scripts/ci/gitleaks-selftest.sh
+        run: .github/scripts/gitleaks-selftest.sh
 
   lint:
     runs-on: ubuntu-24.04
