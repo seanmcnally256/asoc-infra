@@ -19,7 +19,7 @@ env:
   # renovate: datasource=docker depName=ghcr.io/aquasecurity/trivy
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.57.1
   # renovate: datasource=docker depName=rhysd/actionlint
-  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.4
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12
   # renovate: datasource=pypi depName=yamllint
   YAMLLINT_VERSION: 1.35.1
   # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
