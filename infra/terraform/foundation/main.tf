@@ -143,18 +143,9 @@ resource "aws_sns_topic" "alerts" {
   kms_master_key_id = aws_kms_key.foundation.arn
 }
 
+# Only the services that publish need a grant here: principals in this account
+# get access through IAM, and SNS rejects wildcard actions in topic policies.
 data "aws_iam_policy_document" "alerts" {
-  statement {
-    sid       = "AccountManagesTopic"
-    actions   = ["sns:*"]
-    resources = [aws_sns_topic.alerts.arn]
-
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
-    }
-  }
-
   statement {
     sid       = "BudgetsAndCloudWatchPublish"
     actions   = ["sns:Publish"]
