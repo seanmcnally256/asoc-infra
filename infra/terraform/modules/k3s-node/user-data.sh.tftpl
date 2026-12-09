@@ -1,0 +1,29 @@
+#!/bin/bash
+# shellcheck disable=SC2154 # k3s_version* placeholders are Terraform template variables
+# First-boot setup for the k3s node. Rendered by Terraform; contains no secrets.
+# Output is kept in /var/log/secops-bootstrap.log.
+set -euo pipefail
+exec > >(tee -a /var/log/secops-bootstrap.log) 2>&1
+
+echo "Installing k3s ${k3s_version}"
+
+mkdir -p /etc/rancher/k3s
+cat >/etc/rancher/k3s/config.yaml <<'EOF'
+# Kubeconfig readable by root only; operators fetch it over SSM.
+write-kubeconfig-mode: "0600"
+# Encrypt Secrets at rest in the k3s datastore.
+secrets-encryption: true
+# Nothing is exposed publicly, so no ingress controller or service load balancer.
+disable:
+  - traefik
+  - servicelb
+EOF
+
+# Install script pinned to the same release tag as the binary it installs.
+# The script verifies the binary against the release's published checksums.
+curl -sfL --retry 5 --proto '=https' \
+  "https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version_url}/install.sh" \
+  -o /root/k3s-install.sh
+INSTALL_K3S_VERSION="${k3s_version}" sh /root/k3s-install.sh
+
+echo "k3s install finished"
