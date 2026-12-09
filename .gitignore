@@ -1,0 +1,43 @@
+# Planning notes kept local (not published)
+docs/HANDOFF.md
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Kubernetes access
+kubeconfig
+*.kubeconfig
+.kube/
+
+# Secrets and keys (encrypted *.sops.yaml files are fine to commit)
+*.agekey
+age.key
+keys.txt
+*.pem
+*.key
+*.dec.yaml
+*.decrypted.*
+.env
+.env.*
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
