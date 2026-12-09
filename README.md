@@ -45,6 +45,7 @@ infra/terraform/
   lab/              network, k3s node, ingest queue
   modules/          building blocks for the stacks above
 scripts/            tf.sh, node.sh, verify-*.sh, doctor.sh
+  remote/           scripts that run on the node, sent over SSM
 docs/               progress log, ADRs, architecture, cost
 .github/            CI, Renovate config, security policy
 ```
@@ -97,6 +98,7 @@ Later changes to `bootstrap` go through a PR as well, followed by a manual apply
 
 ```sh
 scripts/verify-ingest.sh          # CloudTrail -> EventBridge -> SQS latency
+scripts/verify-cluster.sh         # Flux in sync, network baseline holds
 scripts/node.sh kubeconfig        # fetch the kubeconfig over SSM
 scripts/node.sh tunnel            # in a second terminal
 KUBECONFIG=~/.kube/asoc.yaml kubectl get nodes

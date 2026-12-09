@@ -41,6 +41,22 @@ variable "k3s_version" {
   type        = string
 }
 
+variable "gitops_repository" {
+  description = "Public Git repository Flux syncs the cluster from (HTTPS URL; no credentials)."
+  type        = string
+}
+
+variable "gitops_branch" {
+  description = "Branch of the GitOps repository to sync."
+  type        = string
+  default     = "main"
+}
+
+variable "gitops_path" {
+  description = "Directory in the GitOps repository that holds this cluster's flux-system/."
+  type        = string
+}
+
 variable "ami_ssm_parameter" {
   description = "Public SSM parameter that resolves to the AMI. The AMI is read at creation and then ignored, so a new image never replaces a running node."
   type        = string

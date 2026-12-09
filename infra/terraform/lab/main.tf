@@ -30,6 +30,8 @@ module "node" {
   cpu_credits        = var.cpu_credits
   root_volume_gb     = var.root_volume_gb
   k3s_version        = var.k3s_version
+  gitops_repository  = var.gitops_repository
+  gitops_path        = var.gitops_path
   alarm_topic_arn    = local.alerts_topic_arn
 }
 

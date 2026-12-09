@@ -50,8 +50,11 @@ resource "aws_instance" "node" {
   monitoring                  = false
 
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
-    k3s_version     = var.k3s_version
-    k3s_version_url = replace(var.k3s_version, "+", "%2B")
+    k3s_version       = var.k3s_version
+    k3s_version_url   = replace(var.k3s_version, "+", "%2B")
+    gitops_repository = var.gitops_repository
+    gitops_branch     = var.gitops_branch
+    gitops_path       = var.gitops_path
   })
   # The node is cattle: changing its first-boot script rebuilds it.
   user_data_replace_on_change = true

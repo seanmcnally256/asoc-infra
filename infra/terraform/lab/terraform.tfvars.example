@@ -3,3 +3,5 @@
 # instance_type     = "t3a.xlarge"
 # cpu_credits       = "unlimited"
 # root_volume_gb    = 100
+# gitops_repository = "https://github.com/<owner>/asoc-cluster"
+# gitops_path       = "clusters/lab"

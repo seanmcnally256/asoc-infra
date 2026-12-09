@@ -90,6 +90,27 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ---
 
+## Phase 2: GitOps and cluster baseline
+
+### Build
+- [x] Repository split (ADR-0008): `secops-cluster` renamed to `asoc-infra`; `asoc-cluster` created with CI (secret scan, lint, manifest validation), ruleset and repo settings matching `asoc-infra`
+- [x] CI trust by repository ID, so the rename kept AWS access (#17, bootstrap applied by hand)
+- [x] `asoc-cluster`: Flux v2.10.1 (`flux install --export`), sync from its own `main`, `infrastructure` then `apps`
+- [x] Namespaces `soc-ingest`, `soc-data`, `kagent`, `soc-agents`: Pod Security `restricted`, `default-deny` + `allow-dns`; `default` gets the network baseline
+- [x] Flux's allow-all egress patched to except the metadata service; CI guard rejects any policy that reaches it outside `soc-ingest`
+- [x] Node boot script installs Flux from `asoc-cluster` (ADR-0009)
+- [x] `scripts/verify-cluster.sh` (Flux status, Pod Security, network probes over SSM Run Command)
+- [ ] `.sops.yaml` and the age key: moved to Phase 3, with the first real secret (decision log)
+- [ ] Renovate installed on `asoc-cluster` (Owner: GitHub App settings, if not installed for all repositories)
+
+### Acceptance
+- [ ] Node rebuilt by CI on merge; Flux installed from first boot with no manual step
+- [ ] `scripts/verify-cluster.sh` passes: Flux ready; namespaces enforce `restricted`; from `soc-agents`, DNS works and the metadata service, internet, Kubernetes API and other namespaces are blocked; Flux reaches the internet but not the metadata service
+- [ ] Pod access to IMDSv2 blocked by NetworkPolicy on k3s (Phase 1 open item)
+- [ ] local-path volume survives a node stop/start (Phase 1 open item)
+
+---
+
 ## Open questions
 
 None at the moment.
@@ -146,3 +167,6 @@ None at the moment.
 | 2026-12-09 | CI roles trust the repository by owner and numeric repository ID, with a wildcard for the repository name (`StringLike`). Applied by hand from the PR branch before merging (bootstrap). | Renaming the repository changes the name inside the immutable subject; matching on the ID keeps CI working through renames. Verified: the subject became `.../asoc-infra@<id>` after the rename, and CI kept access. | ADR-0007 |
 | 2026-12-09 | Four repositories, all `asoc-*`: `secops-cluster` renamed to `asoc-infra` (AWS and docs); new `asoc-cluster` (everything Flux applies); `asoc-detections` and `asoc-platform` created when they have content. Local folders renamed to match. | Cluster manifests need no cloud credentials and change at a different pace from the AWS stacks; one prefix for repositories and resources. | Owner; ADR-0008 |
 | 2026-12-09 | The coding agent may merge PRs and apply bootstrap to complete the repository split and Phase 2 overnight. | Owner authorized for this work. The default stays: the Owner merges. | Owner |
+| 2026-12-09 | Flux is installed by the node's boot script from `asoc-cluster` (`clusters/lab/flux-system`), not `flux bootstrap github`; Flux v2.10.1 manifests generated with the checksum-verified CLI. | Bootstrap needs a write token and pushes to `main`, which the rulesets forbid; the boot script makes node rebuilds hands-off. | ADR-0009 |
+| 2026-12-09 | SOPS and the age key move from Phase 2 to Phase 3. | Nothing in the cluster needs a secret yet; the key handling is designed with the first real secret (ClickHouse or Slack). | Owner (plan) |
+| 2026-12-09 | Network baseline: default-deny plus DNS in every SOC namespace and `default`; metadata access is guarded in CI rather than by a separate deny policy. | NetworkPolicies cannot deny; one broad allow would undo a "block metadata" policy, so the check has to look at every policy. | ADR-0009 |

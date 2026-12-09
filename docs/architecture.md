@@ -9,19 +9,39 @@ One AWS account in `us-east-1` (see [ADR-0002](adr/0002-single-aws-account.md)).
 - **Hot path (live detection):** CloudTrail → EventBridge → SQS → Vector → ClickHouse. Target latency is about a minute; the measured p50/p95 goes here.
 - **Archive (integrity, backfill, backtests):** CloudTrail → S3 with Object Lock in governance mode, 30-day retention. About 5 minutes behind.
 
-A single EC2 node runs k3s, managed by Flux from this repo. Nothing on it is reachable from the internet; operator access is through AWS Systems Manager Session Manager.
+A single EC2 node runs k3s, managed by Flux from [asoc-cluster](https://github.com/seanmcnally256/asoc-cluster). Nothing on it is reachable from the internet; operator access is through AWS Systems Manager Session Manager.
 
 ## Terraform stacks
 
 | Stack | Lifetime | Contents |
 |---|---|---|
-| `bootstrap` | permanent | Terraform state bucket |
+| `bootstrap` | permanent | Terraform state bucket and key, GitHub OIDC provider, CI roles |
 | `foundation` | long-lived, survives teardown | archive bucket, CloudTrail trail, budget |
 | `lab` | destroyable | network, k3s node, ingest queue, IAM roles |
 
 ## Cluster
 
-TBD (Phase 2): namespaces, Flux Kustomizations, NetworkPolicy model.
+The node's first boot installs k3s, then applies Flux from `asoc-cluster`. Flux then manages everything on the cluster, its own upgrades included ([ADR-0009](adr/0009-flux-from-first-boot.md)).
+
+Flux applies `clusters/lab` in this order:
+
+```
+flux-system      Flux controllers + GitRepository (asoc-cluster, main, every 1 min)
+infrastructure   namespaces and their network baseline       (wait: ready before apps)
+apps             workloads                                    (dependsOn: infrastructure)
+```
+
+| Namespace | Runs | Reaches |
+|---|---|---|
+| `soc-ingest` | Vector | DNS; later SQS and ClickHouse, and the metadata service (node role, ADR-0004) |
+| `soc-data` | ClickHouse | DNS; later, ingress from Vector, the rule-runner and the MCP servers |
+| `kagent` | kagent controller | DNS; later, the Kubernetes API and the model provider |
+| `soc-agents` | agents and MCP servers | DNS; later, only their own tools |
+| `flux-system` | Flux | everything except the metadata service |
+
+**Network model.** Every SOC namespace, and `default`, starts with `default-deny` (all ingress and egress) plus `allow-dns`. NetworkPolicies only add permissions, so each workload ships the narrow allow policies it needs. A CI check in `asoc-cluster` rejects any policy that opens a path to the instance metadata service (`169.254.169.254`), except in `soc-ingest`. The SOC namespaces also enforce the `restricted` Pod Security Standard.
+
+`scripts/verify-cluster.sh` checks all of this on the live cluster with probe pods.
 
 ## Data flow and trust boundaries
 
