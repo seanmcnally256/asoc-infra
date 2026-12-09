@@ -40,7 +40,7 @@ The up-to-date rule means the plan the Owner read was made against the current `
 
 **Authentication** uses GitHub's OIDC provider in IAM, so there are no stored keys:
 
-- **`asoc-gha-plan`** trusts `repo:<owner>/secops-cluster:pull_request` and `…:ref:refs/heads/main`. It has `ReadOnlyAccess`, plus read and decrypt on the state bucket.
+- **`asoc-gha-plan`** trusts `repo:<owner>@<owner-id>/secops-cluster@<repo-id>:pull_request` and `…:ref:refs/heads/main`. GitHub issues these immutable subjects, which include numeric IDs, so a renamed or re-created repository cannot assume the roles. It has `ReadOnlyAccess`, plus read and decrypt on the state bucket.
 - **`asoc-gha-apply`** trusts only `…:environment:aws`, and the repository restricts that environment to `main`. It has `AdministratorAccess` with explicit denies, which forbid it to:
   - change the CI roles or the OIDC provider;
   - change the state bucket's configuration, delete object versions, or write the bootstrap state;

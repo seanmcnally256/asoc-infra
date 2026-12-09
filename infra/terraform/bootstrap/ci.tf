@@ -49,8 +49,8 @@ data "aws_iam_policy_document" "ci_plan_trust" {
       test     = "StringEquals"
       variable = "${local.github_host}:sub"
       values = [
-        "repo:${var.github_repository}:pull_request",
-        "repo:${var.github_repository}:ref:refs/heads/main",
+        "${var.github_subject_prefix}:pull_request",
+        "${var.github_subject_prefix}:ref:refs/heads/main",
       ]
     }
   }
@@ -114,7 +114,7 @@ data "aws_iam_policy_document" "ci_apply_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.github_host}:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.github_apply_environment}"]
+      values   = ["${var.github_subject_prefix}:environment:${var.github_apply_environment}"]
     }
   }
 }

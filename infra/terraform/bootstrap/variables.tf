@@ -16,10 +16,15 @@ variable "state_version_retention_days" {
   default     = 90
 }
 
-variable "github_repository" {
-  description = "GitHub repository (owner/name) whose workflows may assume the CI roles."
+variable "github_subject_prefix" {
+  description = <<-EOT
+    Start of the GitHub OIDC "sub" claim for this repository. GitHub issues
+    immutable subjects that include the numeric owner and repository IDs, so a
+    renamed or re-created repository with the same name cannot assume the
+    roles. Read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+  EOT
   type        = string
-  default     = "seanmcnally256/secops-cluster"
+  default     = "repo:seanmcnally256@277325047/secops-cluster@1489172425"
 }
 
 variable "github_apply_environment" {
