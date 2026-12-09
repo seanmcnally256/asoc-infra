@@ -64,7 +64,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 ### Gates (Owner approval required)
 - [x] AWS credentials for the account configured on the Owner's machine (`aws login`, temporary credentials; see decision log)
 - [x] bootstrap: plan shown and approved, then applied (2026-12-09; re-plan shows no changes)
-- [ ] bootstrap CI roles (ADR-0007): plan shown and approved, applied by hand; state migrated into the bucket
+- [x] bootstrap CI roles (ADR-0007): plan shown and approved, applied by hand; state migrated into the bucket
 - [ ] foundation: plan reviewed on the PR, applied by CI on merge; alert subscription confirmed by email
 - [ ] lab: plan reviewed on the PR, applied by CI on merge
 
@@ -83,9 +83,10 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] `.github/workflows/terraform.yml`: plan on PRs (comment), apply on merge (environment `aws`), daily drift check
 - [x] `scripts/ci-terraform.sh` (plan all stacks redacted; apply refuses while bootstrap has changes)
 - [x] `lab` no longer looks up the alerts topic, so both stacks plan in one PR
-- [ ] bootstrap applied with the CI roles, state migrated to S3
-- [ ] GitHub: repository secrets, `aws` environment (main only) with its secret, ruleset on `main`
-- [ ] First PR shows the plan comment; first merge applies foundation and lab
+- [x] bootstrap applied with the CI roles, state migrated to S3
+- [x] GitHub: repository secrets, `aws` environment (main only) with its secret, ruleset on `main` (no bypass)
+- [x] First PR shows the plan comment (redaction checked: no account ID or email in the comment or job log)
+- [ ] First merge applies foundation and lab
 
 ---
 
@@ -138,3 +139,4 @@ None at the moment.
 | 2026-12-09 | Terraform is applied by hand from `main` after merge (Owner approves each plan); CI plan/apply comes later. | Infrastructure is still changing; the CI apply role needs its own design and ADR. | Owner (superseded the same day, below) |
 | 2026-12-09 | All Terraform changes go through PRs: plan on the PR, apply by CI on merge, no manual applies of foundation or lab. The merge is the human gate (no environment reviewer); `main` is protected by a ruleset with no bypass. `bootstrap` is the trust root, applied by hand only, and its state moves into the state bucket. | Owner wants merge-to-deploy with no manual steps; the apply role must not edit its own access. | Owner; ADR-0007 |
 | 2026-12-09 | `scripts/tf.sh` exports the AWS CLI's resolved credentials to Terraform. | Terraform 1.14's S3 backend cannot read `aws login` sessions, though the AWS provider can. | — |
+| 2026-12-09 | CI roles trust GitHub's immutable OIDC subject (`repo:<owner>@<id>/<repo>@<id>:...`), which this repository uses by default. | The plain `repo:<owner>/<repo>` subject never matched; the IDs also block a renamed or re-created repository. Source: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. | ADR-0007 |
