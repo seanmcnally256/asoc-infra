@@ -32,6 +32,18 @@ stack_dir="$repo_root/infra/terraform/$stack"
 region="${AWS_REGION:-us-east-1}"
 project="${PROJECT:-asoc}"
 
+# Terraform's S3 backend cannot read every credential type the AWS CLI can
+# (for example `aws login` sessions), so hand Terraform the resolved temporary
+# credentials as environment variables. Keys set in the environment win.
+if [[ -z "${AWS_ACCESS_KEY_ID:-}" ]] && command -v aws >/dev/null; then
+  creds="$(aws configure export-credentials --format env)" || {
+    echo "No AWS credentials: run 'aws login' (and set AWS_PROFILE) first." >&2
+    exit 1
+  }
+  eval "$creds"
+  unset creds
+fi
+
 if [[ "$1" == "init" && "$stack" != "bootstrap" ]]; then
   shift
   if [[ -z "${TF_STATE_BUCKET:-}" ]]; then
