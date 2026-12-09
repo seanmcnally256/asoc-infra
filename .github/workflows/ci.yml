@@ -21,7 +21,7 @@ env:
   # renovate: datasource=docker depName=rhysd/actionlint
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12
   # renovate: datasource=pypi depName=yamllint
-  YAMLLINT_VERSION: 1.35.1
+  YAMLLINT_VERSION: 1.38.0
   # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
   TERRAFORM_VERSION: 1.14.8
   # renovate: datasource=github-releases depName=terraform-linters/tflint
