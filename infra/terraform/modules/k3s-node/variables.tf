@@ -36,6 +36,12 @@ variable "instance_type" {
   default     = "t3a.xlarge"
 }
 
+variable "spot" {
+  description = "Run the node on Spot capacity (persistent request; an interruption stops the node and Spot restarts it when capacity returns)."
+  type        = bool
+  default     = false
+}
+
 variable "cpu_credits" {
   description = "Burstable CPU credit mode: unlimited (never throttles, may bill surplus credits) or standard."
   type        = string

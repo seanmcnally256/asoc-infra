@@ -81,12 +81,11 @@ Added in this order if traffic is quiet, or once the loop runs and needs a harde
 ## Budget
 
 - **Model APIs:** $50 a month, enforced as a provider spend limit. The bench works in batches on new sessions, not on a polling loop.
-- **AWS:** a public server has to run around the clock. The node at 24/7 (about $124 a month) does not fit within the $50 budget. This is an open question.
+- **AWS:** $100 a month. A public server runs around the clock, so the node is a persistent Spot instance that stops on interruption, about $50 to $60 a month in total ([cost.md](cost.md)).
 - **Slack:** free plan only.
 
 ## Open questions
 
-- **Running 24/7:** raise the AWS budget, or move the always-on parts to a smaller instance.
 - **Rule format** for `asoc-detections`: Python with YAML metadata, or Sigma. Decided in Phase 6.
 
 ## Earlier direction

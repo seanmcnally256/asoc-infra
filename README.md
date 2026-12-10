@@ -107,7 +107,7 @@ KUBECONFIG=~/.kube/asoc.yaml kubectl get nodes
 
 Confirm the subscription email AWS sends to the alert address.
 
-Day to day: run `scripts/node.sh down` when you stop working and `scripts/node.sh up` when you start. Stopping and starting the node is not a Terraform change. Running 24/7 costs more than the $50 budget ([docs/cost.md](docs/cost.md)). Teardown is a PR that removes the lab stack's resources. The foundation stack is meant to stay.
+The node runs 24/7 on Spot, about $50 to $60 a month within a $100 budget ([docs/cost.md](docs/cost.md)). `scripts/node.sh down` and `up` stop and start it by hand; that is not a Terraform change. Teardown is a PR that removes the lab stack's resources. The foundation stack is meant to stay.
 
 ## Security
 

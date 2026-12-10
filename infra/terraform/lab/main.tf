@@ -47,6 +47,7 @@ module "node" {
   security_group_ids   = [module.network.node_security_group_id]
   vpc_cidr             = var.vpc_cidr
   instance_type        = var.instance_type
+  spot                 = var.spot
   cpu_credits          = var.cpu_credits
   root_volume_gb       = var.root_volume_gb
   k3s_version          = var.k3s_version
