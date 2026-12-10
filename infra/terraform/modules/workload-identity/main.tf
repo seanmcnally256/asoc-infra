@@ -110,7 +110,11 @@ resource "aws_s3_object" "discovery" {
 }
 
 # S3 serves a certificate from a public CA, so IAM needs no thumbprint.
+# IAM fetches the discovery document when the provider is created, so the
+# document and the policy that makes it public must exist first.
 resource "aws_iam_openid_connect_provider" "cluster" {
   url            = local.issuer_url
   client_id_list = ["sts.amazonaws.com"]
+
+  depends_on = [aws_s3_object.discovery, aws_s3_bucket_policy.issuer]
 }
