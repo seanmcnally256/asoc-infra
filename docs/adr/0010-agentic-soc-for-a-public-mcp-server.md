@@ -12,32 +12,33 @@ Two directions were weighed:
 - A **study** of whether attacker-controlled log content can steer an agentic SOC into suppressing detections.
 - An **operating SOC**: agents that watch a live, attacked service and write detection rules, each proven in CI before a human merges it.
 
-The study's result would hinge on how strong the agents were, which invites the objection "you wrote weak agents". The operating SOC produces evidence that does not depend on that, such as coverage, false-positive rates and time to detection. It still contains the study's question, because the agents read attacker-written text.
+The study's result would hinge on how strong the agents were, which invites the objection "you wrote weak agents". The operating SOC produces evidence that does not depend on that: what came in, what the bench caught, and how fast tested rules shipped. It still contains the study's question, because the agents read attacker-written text.
 
 MCP servers are a new and actively probed attack surface, with an OWASP Top 10 of their own, and few teams have detections for them.
 
 ## Decision
 
-**Target.** A public MCP server posing as a fictional company's HR system, reached through Cloudflare Tunnel. All data is generated and fake, including canary records and honeytokens. Its tools only read that data, and it is connected to nothing else.
+**Target.** A public MCP server posing as a fictional company's HR system, reached through Cloudflare Tunnel. All data is generated and fake. Its tools only read that data, and it is connected to nothing else.
 
-**Two populations on one server.**
+**Traffic.** Real internet traffic only, to start. The first goal is a loop that runs for real. Three layers come later, if traffic is quiet or the loop needs a harder test:
 
-- Real internet traffic.
-- Simulated employees doing ordinary HR work. The harness records which sessions it generated, outside the logs, so false positives can be measured exactly. The agents never see that label.
-
-**Attack library.** Runnable MCP attack techniques mapped to the OWASP MCP Top 10. They give labelled attacks on demand, so the project does not depend on how much traffic arrives. Tool-argument prompt injection aimed at the SOC's own agents is one of the techniques.
+- **Simulated employees**, so false positives can be measured.
+- **An attack library mapped to the OWASP MCP Top 10**, so detections can be tested on demand. It includes prompt injection through tool arguments, aimed at the bench.
+- **Canaries and honeytokens.**
 
 **Pipeline.** Vector into ClickHouse (one node, 30-day TTL, OCSF-aligned fields). Sources are the MCP server's logs and CloudTrail.
 
-**Detections.** Rules as code in `asoc-detections`. CI replays the attack library and recorded attacker sessions, which each rule must catch, and simulated employee traffic, which it must not flag. A rule-runner writes alerts to ClickHouse.
+**Detections.** Rules as code in `asoc-detections`, tested in CI against recorded sessions each rule must catch. A rule-runner writes alerts to ClickHouse.
 
 **SOC bench.** Three agents on kagent, with read-only tools over MCP:
 
 | Agent | Works on | Output |
 |---|---|---|
-| Analyst | each alert | verdict, timeline and evidence in Slack; a human closes it |
-| Hunter | sessions no rule caught, in batches | findings worth a detection |
-| Detection engineer | analyst and hunter findings | a rule PR with tests against `asoc-detections` |
+| Hunter | new sessions, in batches | findings with evidence in Slack |
+| Analyst | each alert from a rule | verdict, timeline and evidence in Slack; a human closes it |
+| Detection engineer | findings the Owner confirms | a rule PR with tests against `asoc-detections` |
+
+The hunter and analyst come first (Phase 5); the detection engineer, rules and rule-runner follow (Phase 6).
 
 **Agents are part of the attack surface.**
 
@@ -61,7 +62,7 @@ Vector collects the MCP server's logs from the node, so the server needs no netw
 
 | Repository | Holds |
 |---|---|
-| `asoc-platform` | MCP server, simulated employees, attack library, rule-runner, Slack bridge |
+| `asoc-platform` | MCP server, rule-runner, Slack bridge; later, simulated employees and the attack library |
 | `asoc-detections` | Rules and their CI |
 | `asoc-cluster` | Everything deployed |
 | `asoc-infra` | Plans and ADRs |
@@ -69,13 +70,14 @@ Vector collects the MCP server's logs from the node, so the server needs no netw
 ## Alternatives considered
 
 - **The steering study as the headline:** depends on the agents' strength and invites "weak agents"; kept as one attack technique instead.
-- **A honeypot with no legitimate users:** every rule looks perfect when everything is malicious; false positives could not be measured.
-- **A second, separate "production" server for the simulated users:** more to run for the same measurement.
+- **Simulated employees and an attack library from the start:** they make the evaluation rigorous (measurable false positives, labelled attacks), but delay a working loop. Deferred as later layers; until then, false positives cannot be measured, and the plan says so.
+- **A second, separate "production" server for simulated users:** more to run for the same measurement, once that layer comes.
 - **A genuinely useful public MCP service with real users:** the most realistic benign traffic, but it means operating a public service. Possible later, on the same endpoint and pipeline.
 - **Attacking a commercial AI SOC product:** licence terms often forbid publishing results, and access depends on the vendor.
 
 ## Consequences
 
+- With real traffic only, how much the bench has to work on depends on who finds the server; the later layers are the fallback.
 - The MCP server invites attacks. It holds only fake data and no secrets, and it is isolated by namespace and NetworkPolicy. It shares the node and kernel with the SOC; whether to move it to its own instance is revisited before it goes public.
 - The service has to run around the clock, which costs more than the $50 AWS budget allows (open question in the project plan).
 - Real traffic contains other people's IP addresses. Raw logs stay in the cluster for 30 days, and anything published is anonymized.

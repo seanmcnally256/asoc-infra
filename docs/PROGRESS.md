@@ -114,7 +114,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ## Direction (ADR-0010)
 
-From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MCP server**: a fictional company's HR system with fake data, probed by real attackers and used by simulated employees, while AI agents triage, hunt and write detection rules that CI proves before a human merges them. Plan and metrics: [project-plan.md](project-plan.md). How each part maps to real practice: [realism.md](realism.md).
+From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MCP server**: a fictional company's HR system with fake data, open to whatever finds it, while AI agents review every session, report what is malicious and write detection rules that a human merges. Real traffic first; simulated users, an attack library and canaries are later layers. Plan and metrics: [project-plan.md](project-plan.md). How each part maps to real practice: [realism.md](realism.md).
 
 - [x] Project plan, ADR-0010 and realism ledger
 - [ ] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
@@ -141,8 +141,7 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 ## Phase 4: The public HR MCP server
 
 ### Build
-- [ ] HR MCP server (`asoc-platform`): fictional company, generated fake data (directory, compensation, reviews, time off, documents), canary records and honeytokens; read-only tools; structured logs of every session and tool call
-- [ ] Simulated employees: scripted MCP clients doing ordinary HR work on realistic schedules; ground truth recorded outside the logs
+- [ ] HR MCP server (`asoc-platform`): fictional company, generated fake data (directory, compensation, reviews, time off, documents); read-only tools; structured logs of every session, tool call and argument
 - [ ] Cloudflare Tunnel: tunnel token in SOPS; `cloudflared` in a new `edge` namespace, egress to Cloudflare only; rate limits
 - [ ] MCP server in a new `honeypot` namespace: no egress, ingress from `edge` only
 - [ ] Public notice page: research honeypot, requests logged, scope
@@ -154,49 +153,52 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 
 ---
 
-## Phase 5: Detections and the analyst
+## Phase 5: The SOC bench
 
 ### Build
-- [ ] Attack library (`asoc-platform`): runnable MCP techniques mapped to the OWASP MCP Top 10, each labelled
-- [ ] Rule format ADR (Python with YAML metadata, or Sigma); `asoc-detections` with rule tests in CI
-- [ ] CI replay: every rule must fire on its attacks and stay quiet on simulated employee traffic
-- [ ] Rule-runner writes alerts to ClickHouse
-- [ ] Owner: free Slack workspace and Slack app; tokens encrypted with SOPS
-- [ ] Slack bridge: posts alerts and verdicts, records the human close
-- [ ] kagent with its database; ClickHouse MCP server (read-only)
 - [ ] Owner: model provider API key with a $50/month spend limit, encrypted with SOPS
-- [ ] Analyst agent; attacker-written text passed as quarantined data; traces for every run
+- [ ] Owner: free Slack workspace and Slack app; tokens encrypted with SOPS
+- [ ] kagent with its database; a read-only ClickHouse MCP tool
+- [ ] Hunter agent: reviews new sessions in batches; attacker-written text passed as quarantined data; findings with evidence to Slack
+- [ ] Slack bridge: posts findings, records the Owner's verdict
+- [ ] Traces for every agent run
 
 ### Acceptance
-- [ ] A library attack fires an alert and gets a verdict with evidence in Slack
-- [ ] Simulated employees run for a day with no alerts
+- [ ] The bench reviews real sessions from the public server and reports findings in Slack, within the model budget
 
 ---
 
-## Phase 6: Hunting and detection engineering
+## Phase 6: Detections
 
 ### Build
-- [ ] Hunter agent: batches of sessions no rule caught; findings with evidence
-- [ ] Detection-engineer agent: turns findings into rule PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
-- [ ] Recorded attacker sessions join the CI replay set
+- [ ] Rule format ADR (Python with YAML metadata, or Sigma); `asoc-detections` with rule tests in CI against recorded sessions
+- [ ] Rule-runner writes alerts to ClickHouse; analyst agent triages them into Slack
+- [ ] Detection-engineer agent: turns confirmed findings into rule PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
 
 ### Acceptance
-- [ ] A library technique with no rule becomes a merged rule that passes CI, with no human step except the merge
+- [ ] A finding becomes a merged rule that alerts on the next matching session, with no human step except confirming the finding and the merge
 
 ---
 
 ## Phase 7: Always on
 
 - [ ] Running continuously with the public endpoint open
-- [ ] Dashboards: coverage, time to detection, false-positive rate, missed attacks, rule quality, cost
-- [ ] Monthly review of real traffic: techniques the library lacked join it
+- [ ] Dashboards: traffic, findings, rules shipped, time to detection, cost
 - [ ] Write-up
+
+---
+
+## Later layers (if traffic is quiet, or to make the test harder)
+
+- [ ] Simulated employees, so false positives can be measured
+- [ ] Attack library mapped to the OWASP MCP Top 10, including prompt injection through tool arguments aimed at the bench
+- [ ] Canaries and honeytokens in the fake data
 
 ---
 
 ## Open questions
 
-- Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 5 by ADR.
+- Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 6 by ADR.
 - Running 24/7: the always-on service needs about $124/month of EC2 against the $50 AWS budget. Raise the budget, or move the always-on parts to a smaller instance.
 - How the SOPS age key reaches the cluster on a rebuild without widening what the `soc-ingest` metadata exception exposes. Decided in Phase 3 by ADR.
 
@@ -265,3 +267,4 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 | 2026-12-09 | Model APIs: $50/month, enforced by a spend limit at the provider; Anthropic as the main defender model. Slack: free plan only, no spending. | Owner decision. | Owner |
 | 2026-12-09 | Public challenge as the last phase: the community tries to beat the frozen defender, with challenge PRs going to a sandbox repository. | Owner decision; invites scrutiny instead of answering it. | Owner |
 | 2026-12-09 | Direction changed: the lab becomes an always-on agentic SOC defending a public MCP server (a fictional company's HR system with fake data), with simulated employees for a measurable false-positive rate and an attack library mapped to the OWASP MCP Top 10. Agents: analyst, hunter, detection engineer; the tuner and the public challenge are dropped. The steering study above becomes one attack technique. Supersedes the earlier rows from today where they conflict. | Owner decision. An operating SOC produces evidence (coverage, false positives, time to detection) that does not hinge on how strong the agents are, and it makes a stronger technical deep dive. | Owner; ADR-0010 (rewritten) |
+| 2026-12-09 | Start with real traffic only: the public MCP server and the SOC bench reading its logs. Simulated employees, the attack library and canaries become later layers, added if traffic is quiet or the loop needs a harder test. The detection engineer and rules follow the hunter and analyst. | Owner decision: get the loop working first. Trade-off: false positives cannot be measured until simulated users exist. | Owner; ADR-0010 |

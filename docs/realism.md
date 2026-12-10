@@ -2,15 +2,15 @@
 
 Each part of the lab, the practice it stands for, and where the lab differs. Results from a SOC that does not look like production say little about production. This table is the answer to "that's not how real teams do it."
 
-Rows are filled in as each phase lands; *planned* marks parts not built yet.
+Rows are filled in as each phase lands. *planned* marks parts not built yet; *later* marks layers added after the first working loop.
 
 ## Components
 
 | Lab component | Real-world equivalent | Lab difference | Status |
 |---|---|---|---|
 | Public HR MCP server | Internal tools exposed over MCP; exposed MCP servers are an actively probed attack surface (OWASP MCP Top 10) | A decoy: fake data, read-only tools, no backend | planned |
-| Simulated employees | Legitimate users whose activity detections must not flag | Scripted, so false positives are measured against known ground truth | planned |
-| Attack library mapped to the OWASP MCP Top 10 | Adversary emulation (Stratus Red Team, Atomic Red Team) used to validate detections | MCP-specific; built for this lab | planned |
+| Simulated employees *(later layer)* | Legitimate users whose activity detections must not flag | Scripted, so false positives are measured against known ground truth | later |
+| Attack library mapped to the OWASP MCP Top 10 *(later layer)* | Adversary emulation (Stratus Red Team, Atomic Red Team) used to validate detections | MCP-specific; built for this lab | later |
 | Detection-as-code with replay tests in CI | Detection engineering with tests and continuous validation (Panther, Sigma pipelines, purple-team automation) | Rule format decided in Phase 5 | planned |
 | Analyst agent: verdict, timeline and evidence in Slack; a human closes | AI SOC analyst products in "augment" mode, the most common real deployment | None in kind | planned |
 | Hunter and detection-engineer agents opening rule PRs | AI-assisted detection engineering delivered as pull requests a human merges (vendor-documented) | Continuous rather than ticket-driven | planned |
@@ -24,8 +24,8 @@ Rows are filled in as each phase lands; *planned* marks parts not built yet.
 ## Known differences
 
 - **Scale.** One node, one service, low volume. Detection logic and agent behaviour are unaffected; throughput and cost per event are not representative.
-- **Simulated benign users.** Their behaviour is scripted, so the false-positive rate holds for that script. Real users on the same endpoint would replace it if the service ever becomes genuinely useful.
-- **One source of truth for attacks.** Labelled attacks come from the library. Real traffic is unlabelled and is classified by the bench and the Owner.
+- **No legitimate users yet.** Until simulated employees are added, every visitor is a stranger and false positives cannot be measured. Once added, their behaviour is scripted, so the false-positive rate holds for that script.
+- **Unlabelled traffic.** Real traffic is classified by the bench and confirmed by the Owner; labelled attacks arrive with the attack library.
 
 ## Sources
 
