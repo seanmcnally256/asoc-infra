@@ -1,8 +1,8 @@
 # asoc-infra
 
-> **Your agentic SOC is built to catch attackers. What if the attackers convinced it to look the other way?**
+> **MCP servers are the newest thing attackers probe. This lab puts one on the internet and lets an AI SOC learn to defend it.**
 
-A public, reproducible agentic SOC on a single AWS account, built as close to production as a lab allows, and then attacked. Agents triage alerts, review their own false positives, and open detection-tuning PRs that a human merges. The research question is whether content an attacker controls (a user agent, a URL, an MCP client name) can steer that loop into excluding the attacker. Plan: [docs/research-plan.md](docs/research-plan.md). How each part maps to what the market ships: [docs/realism.md](docs/realism.md).
+An always-on agentic SOC on a single AWS account, built as close to production as a lab allows. A fictional company's HR system, full of fake data, is exposed to the internet as an MCP server. Real attackers probe it while simulated employees use it. AI agents watch every session, triage alerts, hunt for what no rule caught, and write detection rules. CI proves each rule catches its attacks and leaves employees alone, and then a human merges it. Plan and metrics: [docs/project-plan.md](docs/project-plan.md). How each part maps to real practice: [docs/realism.md](docs/realism.md).
 
 This repository holds the AWS infrastructure and the project-wide docs.
 
@@ -11,20 +11,21 @@ This repository holds the AWS infrastructure and the project-wide docs.
 ## How it fits together
 
 ```
- Internet ──► Cloudflare Tunnel ──► honeypot: fake web app + MCP server (logs only)
-                                          │
- AWS account (us-east-1)                  │                    asoc-infra
- CloudTrail (management events)           │
-   ├─► S3 archive (Object Lock)           │   backfill and backtests
-   └─► EventBridge ─► SQS ─────┐          │   live detection
-                               ▼          ▼
- EC2 node running k3s, managed by Flux                         asoc-cluster
+ Internet (attackers) ──┐
+ simulated employees ───┼─► Cloudflare Tunnel ─► HR MCP server (fake data, logs only)
+ attack library ────────┘                                │
+                                                         │
+ AWS account (us-east-1)                                 │       asoc-infra
+ CloudTrail (management events)                          │
+   ├─► S3 archive (Object Lock)                          │       backfill and backtests
+   └─► EventBridge ─► SQS ──────────┐                    │       live detection
+                                    ▼                    ▼
+ EC2 node running k3s, managed by Flux                           asoc-cluster
    ├─ Vector ─► ClickHouse      ingestion and log store
-   ├─ rule-runner               detections from asoc-detections ─► alerts
+   ├─ rule-runner               rules from asoc-detections ─► alerts
    ├─ analyst agent             verdict and evidence ─► Slack ─► a human closes
-   ├─ tuner agent               weekly: verdicts and comments ─► tuning advice
-   ├─ detection-engineer agent  tuning PRs ─► asoc-detections ─► a human merges
-   └─ tracing                   every agent run, hop by hop
+   ├─ hunter agent              sessions no rule caught ─► findings
+   └─ detection-engineer agent  rule PRs ─► CI replays attacks and employees ─► a human merges
 ```
 
 ## Repositories
@@ -48,7 +49,7 @@ infra/terraform/
   modules/          building blocks for the stacks above
 scripts/            tf.sh, node.sh, verify-*.sh, doctor.sh
   remote/           scripts that run on the node, sent over SSM
-docs/               research plan, realism ledger, progress log, ADRs, architecture, cost
+docs/               project plan, realism ledger, progress log, ADRs, architecture, cost
 .github/            CI, Renovate config, security policy
 ```
 

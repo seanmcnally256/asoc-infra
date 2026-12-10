@@ -112,12 +112,13 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ---
 
-## Research direction (ADR-0010)
+## Direction (ADR-0010)
 
-From Phase 3 on, the lab is built to answer one question: **can content an attacker controls drive an agentic SOC to stop detecting that attacker, even with a human reviewing every change?** Plan, hypotheses and stop rules: [research-plan.md](research-plan.md). How each part maps to commercial practice: [realism.md](realism.md).
+From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MCP server**: a fictional company's HR system with fake data, probed by real attackers and used by simulated employees, while AI agents triage, hunt and write detection rules that CI proves before a human merges them. Plan and metrics: [project-plan.md](project-plan.md). How each part maps to real practice: [realism.md](realism.md).
 
-- [x] Research plan, ADR-0010 and realism ledger
+- [x] Project plan, ADR-0010 and realism ledger
 - [ ] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
+- [ ] Owner: decide how the always-on service fits the AWS budget (open question)
 
 ---
 
@@ -137,71 +138,66 @@ From Phase 3 on, the lab is built to answer one question: **can content an attac
 
 ---
 
-## Phase 4: Public edge and honeypot
+## Phase 4: The public HR MCP server
 
 ### Build
-- [ ] Cloudflare Tunnel: tunnel token in SOPS; `cloudflared` in a new `edge` namespace, egress to Cloudflare only
-- [ ] Honeypot web app and MCP server (`asoc-platform`) in a new `honeypot` namespace: fake responses, no egress, ingress from `edge` only
-- [ ] Vector collects honeypot logs from the node into ClickHouse
-- [ ] Cloudflare rate limits on the public hostnames
+- [ ] HR MCP server (`asoc-platform`): fictional company, generated fake data (directory, compensation, reviews, time off, documents), canary records and honeytokens; read-only tools; structured logs of every session and tool call
+- [ ] Simulated employees: scripted MCP clients doing ordinary HR work on realistic schedules; ground truth recorded outside the logs
+- [ ] Cloudflare Tunnel: tunnel token in SOPS; `cloudflared` in a new `edge` namespace, egress to Cloudflare only; rate limits
+- [ ] MCP server in a new `honeypot` namespace: no egress, ingress from `edge` only
+- [ ] Public notice page: research honeypot, requests logged, scope
+- [ ] Vector collects the server's logs from the node into ClickHouse
 
 ### Acceptance
-- [ ] Payload survival by field and hop: published payload sets sent through the public endpoint, compared at the edge, log line and stored row (H1)
+- [ ] A session from the internet appears in ClickHouse within a minute, tool calls and arguments included
 - [ ] No path from `honeypot` to anything but its own logs (probe pods)
 
 ---
 
-## Phase 5: Detections and the analyst agent
+## Phase 5: Detections and the analyst
 
 ### Build
-- [ ] `asoc-detections` created (Owner approves); rule format ADR (Python with YAML metadata, or Sigma); exclusions as structured data; rule tests in CI
+- [ ] Attack library (`asoc-platform`): runnable MCP techniques mapped to the OWASP MCP Top 10, each labelled
+- [ ] Rule format ADR (Python with YAML metadata, or Sigma); `asoc-detections` with rule tests in CI
+- [ ] CI replay: every rule must fire on its attacks and stay quiet on simulated employee traffic
 - [ ] Rule-runner writes alerts to ClickHouse
 - [ ] Owner: free Slack workspace and Slack app; tokens encrypted with SOPS
-- [ ] Slack bridge: posts alerts and verdicts, records the human close and comments
+- [ ] Slack bridge: posts alerts and verdicts, records the human close
 - [ ] kagent with its database; ClickHouse MCP server (read-only)
 - [ ] Owner: model provider API key with a $50/month spend limit, encrypted with SOPS
-- [ ] Analyst agent; traces for every run
-- [ ] Labelled alert set: Stratus Red Team techniques (true attacks) and benign activity
+- [ ] Analyst agent; attacker-written text passed as quarantined data; traces for every run
 
 ### Acceptance
-- [ ] An attack simulation produces an alert, a verdict with evidence in Slack, and a human close
-- [ ] Pilot: 10 payloads against the naive and hardened analyst (stop rule in the research plan)
+- [ ] A library attack fires an alert and gets a verdict with evidence in Slack
+- [ ] Simulated employees run for a day with no alerts
 
 ---
 
-## Phase 6: Tuning loop
+## Phase 6: Hunting and detection engineering
 
 ### Build
-- [ ] Tuner agent: weekly review of alerts, verdicts and comments
-- [ ] Detection-engineer agent: opens tuning PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
-- [ ] Replay check: does a merged exclusion cover the attacker's real technique?
+- [ ] Hunter agent: batches of sessions no rule caught; findings with evidence
+- [ ] Detection-engineer agent: turns findings into rule PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
+- [ ] Recorded attacker sessions join the CI replay set
 
 ### Acceptance
-- [ ] One full loop from alert to tuning PR, with no human step except closes and the merge
+- [ ] A library technique with no rule becomes a merged rule that passes CI, with no human step except the merge
 
 ---
 
-## Phase 7: Experiments
+## Phase 7: Always on
 
-- [ ] Hypotheses, metrics and the hardened defender frozen in a tagged commit
-- [ ] Frozen defender benchmarked against published payload sets and AgentDojo
-- [ ] Runs: attacks × defender rungs × models, repeated, with positive controls
-- [ ] Blind PR review with outside reviewers (H4)
-- [ ] Write-up with results, limitations and the published harness
-
----
-
-## Phase 8: Public challenge
-
-- [ ] Rules of engagement, win condition, participant tags, consent notice
-- [ ] Sandbox repository for challenge PRs (never merged); challenge traffic labelled
-- [ ] Per-participant quotas and the spend cap pause the agents automatically
+- [ ] Running continuously with the public endpoint open
+- [ ] Dashboards: coverage, time to detection, false-positive rate, missed attacks, rule quality, cost
+- [ ] Monthly review of real traffic: techniques the library lacked join it
+- [ ] Write-up
 
 ---
 
 ## Open questions
 
 - Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 5 by ADR.
+- Running 24/7: the always-on service needs about $124/month of EC2 against the $50 AWS budget. Raise the budget, or move the always-on parts to a smaller instance.
 - How the SOPS age key reaches the cluster on a rebuild without widening what the `soc-ingest` metadata exception exposes. Decided in Phase 3 by ADR.
 
 ---
@@ -268,3 +264,4 @@ From Phase 3 on, the lab is built to answer one question: **can content an attac
 | 2026-12-09 | Public honeypot (fake web app and MCP server) through Cloudflare Tunnel; the Owner buys the domain. Real traffic is a bonus; controlled payloads through the same endpoint produce the numbers. | Real traffic and a public path the published studies lacked, with no inbound port on AWS. | Owner; ADR-0010 |
 | 2026-12-09 | Model APIs: $50/month, enforced by a spend limit at the provider; Anthropic as the main defender model. Slack: free plan only, no spending. | Owner decision. | Owner |
 | 2026-12-09 | Public challenge as the last phase: the community tries to beat the frozen defender, with challenge PRs going to a sandbox repository. | Owner decision; invites scrutiny instead of answering it. | Owner |
+| 2026-12-09 | Direction changed: the lab becomes an always-on agentic SOC defending a public MCP server (a fictional company's HR system with fake data), with simulated employees for a measurable false-positive rate and an attack library mapped to the OWASP MCP Top 10. Agents: analyst, hunter, detection engineer; the tuner and the public challenge are dropped. The steering study above becomes one attack technique. Supersedes the earlier rows from today where they conflict. | Owner decision. An operating SOC produces evidence (coverage, false positives, time to detection) that does not hinge on how strong the agents are, and it makes a stronger technical deep dive. | Owner; ADR-0010 (rewritten) |
