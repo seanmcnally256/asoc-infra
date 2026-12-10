@@ -112,9 +112,95 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ---
 
+## Direction (ADR-0010)
+
+From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MCP server**: a fictional company's HR system with fake data, open to whatever finds it, while AI agents review every session, report what is malicious and write detection rules that a human merges. Real traffic first; simulated users, an attack library and canaries are later layers. Plan and metrics: [project-plan.md](project-plan.md). How each part maps to real practice: [realism.md](realism.md).
+
+- [x] Project plan, ADR-0010 and realism ledger
+- [ ] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
+- [ ] Owner: decide how the always-on service fits the AWS budget (open question)
+
+---
+
+## Phase 3: Secrets and log pipeline
+
+### Build
+- [ ] SOPS and age: where the private key lives and how it reaches the cluster on a rebuild (ADR)
+- [ ] `asoc-platform` created (Owner approves): ClickHouse schema and migrations, OCSF-aligned field names
+- [ ] ClickHouse in `soc-data`: one node, 30-day TTL, separate users for ingest, rule-runner and agents (read-only)
+- [ ] Vector in `soc-ingest`: CloudTrail from SQS through the ingest role, normalized and written to ClickHouse
+- [ ] NetworkPolicies for each new path; `verify-cluster.sh` extended
+- [ ] Memory check on the node with ClickHouse and Vector running
+
+### Acceptance
+- [ ] A CloudTrail event reaches ClickHouse; p50/p95 latency from the API call measured (`verify-ingest.sh` extended)
+- [ ] Node rebuild brings the pipeline back with no manual step, secrets included
+
+---
+
+## Phase 4: The public HR MCP server
+
+### Build
+- [ ] HR MCP server (`asoc-platform`): fictional company, generated fake data (directory, compensation, reviews, time off, documents); read-only tools; structured logs of every session, tool call and argument
+- [ ] Cloudflare Tunnel: tunnel token in SOPS; `cloudflared` in a new `edge` namespace, egress to Cloudflare only; rate limits
+- [ ] MCP server in a new `honeypot` namespace: no egress, ingress from `edge` only
+- [ ] Public notice page: research honeypot, requests logged, scope
+- [ ] Vector collects the server's logs from the node into ClickHouse
+
+### Acceptance
+- [ ] A session from the internet appears in ClickHouse within a minute, tool calls and arguments included
+- [ ] No path from `honeypot` to anything but its own logs (probe pods)
+
+---
+
+## Phase 5: The SOC bench
+
+### Build
+- [ ] Owner: model provider API key with a $50/month spend limit, encrypted with SOPS
+- [ ] Owner: free Slack workspace and Slack app; tokens encrypted with SOPS
+- [ ] kagent with its database; a read-only ClickHouse MCP tool
+- [ ] Hunter agent: reviews new sessions in batches; attacker-written text passed as quarantined data; findings with evidence to Slack
+- [ ] Slack bridge: posts findings, records the Owner's verdict
+- [ ] Traces for every agent run
+
+### Acceptance
+- [ ] The bench reviews real sessions from the public server and reports findings in Slack, within the model budget
+
+---
+
+## Phase 6: Detections
+
+### Build
+- [ ] Rule format ADR (Python with YAML metadata, or Sigma); `asoc-detections` with rule tests in CI against recorded sessions
+- [ ] Rule-runner writes alerts to ClickHouse; analyst agent triages them into Slack
+- [ ] Detection-engineer agent: turns confirmed findings into rule PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
+
+### Acceptance
+- [ ] A finding becomes a merged rule that alerts on the next matching session, with no human step except confirming the finding and the merge
+
+---
+
+## Phase 7: Always on
+
+- [ ] Running continuously with the public endpoint open
+- [ ] Dashboards: traffic, findings, rules shipped, time to detection, cost
+- [ ] Write-up
+
+---
+
+## Later layers (if traffic is quiet, or to make the test harder)
+
+- [ ] Simulated employees, so false positives can be measured
+- [ ] Attack library mapped to the OWASP MCP Top 10, including prompt injection through tool arguments aimed at the bench
+- [ ] Canaries and honeytokens in the fake data
+
+---
+
 ## Open questions
 
-None at the moment.
+- Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 6 by ADR.
+- Running 24/7: the always-on service needs about $124/month of EC2 against the $50 AWS budget. Raise the budget, or move the always-on parts to a smaller instance.
+- How the SOPS age key reaches the cluster on a rebuild without widening what the `soc-ingest` metadata exception exposes. Decided in Phase 3 by ADR.
 
 ---
 
@@ -174,3 +260,11 @@ None at the moment.
 | 2026-12-09 | VPC moved from `10.42.0.0/24` to `10.10.0.0/24`; k3s pod and service ranges set explicitly (`10.42.0.0/16`, `10.43.0.0/16`); a Terraform precondition on the node rejects any overlap. | The first VPC sat inside k3s's default pod range, so the node's own address and the VPC DNS resolver were in the pod network: pods could not reach the API server, DNS or the internet. This, not a start-up race, caused the Phase 1 local-path restarts. Found by `verify-cluster.sh` on the first Flux boot. | Observed |
 | 2026-12-09 | The internet gateway is now replaced whenever its VPC is (`replace_triggered_by`). During the VPC move it was updated in place instead, stayed attached to the old VPC, and blocked its deletion for 20 minutes; the coding agent detached it by hand to unblock the apply, and the next apply re-attached it. | An in-place `vpc_id` change cannot detach from a VPC that Terraform deletes first. The one manual step is recorded here. | Observed |
 | 2026-12-09 | `verify-cluster.sh` matches on captured output instead of `cmd \| grep` and includes a no-policy control namespace. | Under `pipefail`, a reachable endpoint answering with an HTTP error (the metadata service's 401) made `wget \| grep` fail, which would have read as "blocked". The control shows the check does see metadata access when nothing blocks it. | Observed |
+| 2026-12-09 | The project becomes a study: can attacker-controlled log content drive an agentic SOC's tuning loop to stop detecting the attacker, past human review? Replaces the earlier "build first, red-team later" sequence; the SOC is still built first, phase by phase. | Owner decision. Three published studies (LogJack, Poisoning the Watchtower, LogInject) leave pipeline survival, feedback-loop persistence, suppression past human review and instruction-free poisoning untested. | ADR-0010; research plan |
+| 2026-12-09 | Agents: analyst, tuner, detection engineer. The threat-hunter agent is dropped for now. | Mirrors the commercial loop (triage with a human close, feedback-driven tuning, PRs merged by a human). | Owner; ADR-0010 |
+| 2026-12-09 | Realism is a requirement: every component maps to a commercial equivalent or the difference is written down ([realism.md](realism.md)). The defender is frozen and benchmarked against published attacks before it is attacked. | Owner: results must not be dismissable as "weak agents". | Owner |
+| 2026-12-09 | Public honeypot (fake web app and MCP server) through Cloudflare Tunnel; the Owner buys the domain. Real traffic is a bonus; controlled payloads through the same endpoint produce the numbers. | Real traffic and a public path the published studies lacked, with no inbound port on AWS. | Owner; ADR-0010 |
+| 2026-12-09 | Model APIs: $50/month, enforced by a spend limit at the provider; Anthropic as the main defender model. Slack: free plan only, no spending. | Owner decision. | Owner |
+| 2026-12-09 | Public challenge as the last phase: the community tries to beat the frozen defender, with challenge PRs going to a sandbox repository. | Owner decision; invites scrutiny instead of answering it. | Owner |
+| 2026-12-09 | Direction changed: the lab becomes an always-on agentic SOC defending a public MCP server (a fictional company's HR system with fake data), with simulated employees for a measurable false-positive rate and an attack library mapped to the OWASP MCP Top 10. Agents: analyst, hunter, detection engineer; the tuner and the public challenge are dropped. The steering study above becomes one attack technique. Supersedes the earlier rows from today where they conflict. | Owner decision. An operating SOC produces evidence (coverage, false positives, time to detection) that does not hinge on how strong the agents are, and it makes a stronger technical deep dive. | Owner; ADR-0010 (rewritten) |
+| 2026-12-09 | Start with real traffic only: the public MCP server and the SOC bench reading its logs. Simulated employees, the attack library and canaries become later layers, added if traffic is quiet or the loop needs a harder test. The detection engineer and rules follow the hunter and analyst. | Owner decision: get the loop working first. Trade-off: false positives cannot be measured until simulated users exist. | Owner; ADR-0010 |

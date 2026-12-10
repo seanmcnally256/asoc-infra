@@ -1,6 +1,8 @@
 # asoc-infra
 
-**Agentic SOC lab:** a public, reproducible AI detection-and-response lab on a single AWS account. Natural-language threat hunts become tested detection-as-code, the detections fire on live (simulated) attacks, and LLM agents triage the alerts. The agents are traced, evaluated against labelled ground truth, and threat-modelled. A human approves every merge, infrastructure change and remediation.
+> **MCP servers are the newest thing attackers probe. This lab puts one on the internet and lets an AI SOC learn to defend it.**
+
+An always-on agentic SOC on a single AWS account, built as close to production as a lab allows. A fictional company's HR system, full of fake data, is exposed to the internet as an MCP server. Whatever finds it is logged. AI agents watch every session, report what looks malicious, and turn it into detection rules that a human merges. Plan and metrics: [docs/project-plan.md](docs/project-plan.md). How each part maps to real practice: [docs/realism.md](docs/realism.md).
 
 This repository holds the AWS infrastructure and the project-wide docs.
 
@@ -9,20 +11,19 @@ This repository holds the AWS infrastructure and the project-wide docs.
 ## How it fits together
 
 ```
- AWS account (us-east-1)                                  asoc-infra
- ───────────────────────
- Attack simulations (Stratus Red Team, under a guard-railed role)
- CloudTrail (management events, read + write)
-   ├─► S3 archive (Object Lock, governance mode)       ~5 min, for backfill and backtests
-   └─► EventBridge ─► SQS ─────────────────────────┐   ~1 min, for live detection
-                                                   ▼
- EC2 node running k3s, managed by Flux                    asoc-cluster
-   ├─ ClickHouse + Vector       log store and ingestion
-   ├─ rule-runner               runs reviewed Python detections
-   ├─ kagent + 3 agents         threat-hunter, detection-engineer, soc-analyst
-   ├─ MCP servers               the agents' only tools (read-only, bounded)
-   ├─ slack-bridge              the only component that talks to Slack
-   └─ Phoenix                   traces of every agent run
+ Internet ─► Cloudflare Tunnel ─► HR MCP server (fake data, logs only)
+                                                         │
+ AWS account (us-east-1)                                 │       asoc-infra
+ CloudTrail (management events)                          │
+   ├─► S3 archive (Object Lock)                          │       backfill and backtests
+   └─► EventBridge ─► SQS ──────────┐                    │       live detection
+                                    ▼                    ▼
+ EC2 node running k3s, managed by Flux                           asoc-cluster
+   ├─ Vector ─► ClickHouse      ingestion and log store
+   ├─ hunter agent              new sessions ─► findings with evidence ─► Slack
+   ├─ rule-runner               rules from asoc-detections ─► alerts
+   ├─ analyst agent             alerts ─► verdict and evidence ─► Slack ─► a human closes
+   └─ detection-engineer agent  confirmed findings ─► rule PRs with tests ─► a human merges
 ```
 
 ## Repositories
@@ -32,7 +33,7 @@ This repository holds the AWS infrastructure and the project-wide docs.
 | **asoc-infra** (this one) | Terraform and its CI/CD, node access scripts, and the project-wide docs |
 | [asoc-cluster](https://github.com/seanmcnally256/asoc-cluster) | Everything Flux applies: namespaces, NetworkPolicies, workloads, kagent agents and prompts, encrypted secrets |
 | asoc-detections *(planned)* | Detection rules, test fixtures, rule CI. The only repo the detection-engineer agent can open PRs against. |
-| asoc-platform *(planned)* | Detection SDK, rule-runner, MCP servers, Slack bridge, evals, container image builds |
+| asoc-platform *(planned)* | Honeypot, rule-runner, MCP servers, Slack bridge, test harness, container image builds |
 
 Why four: [ADR-0008](docs/adr/0008-four-repositories.md).
 
@@ -46,7 +47,7 @@ infra/terraform/
   modules/          building blocks for the stacks above
 scripts/            tf.sh, node.sh, verify-*.sh, doctor.sh
   remote/           scripts that run on the node, sent over SSM
-docs/               progress log, ADRs, architecture, cost
+docs/               project plan, realism ledger, progress log, ADRs, architecture, cost
 .github/            CI, Renovate config, security policy
 ```
 
