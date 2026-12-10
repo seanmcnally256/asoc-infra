@@ -29,7 +29,7 @@ variable "instance_type" {
 }
 
 variable "spot" {
-  description = "Run the node on Spot capacity (about a third of the on-demand price; see docs/cost.md)."
+  description = "Run the node on Spot capacity (about a third of the on-demand price)."
   type        = bool
   default     = true
 }
