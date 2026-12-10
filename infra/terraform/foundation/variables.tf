@@ -19,7 +19,7 @@ variable "alert_email" {
 variable "monthly_budget_usd" {
   description = "Monthly AWS budget for the account, in USD."
   type        = number
-  default     = 50
+  default     = 100
 }
 
 variable "archive_retention_days" {

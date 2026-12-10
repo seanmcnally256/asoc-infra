@@ -84,6 +84,20 @@ resource "aws_instance" "node" {
   ebs_optimized               = true
   monitoring                  = false
 
+  # Persistent Spot with stop-on-interruption keeps the disk, and with it the
+  # cluster's data; Spot restarts the node when capacity returns. No max price
+  # is set, so the price is capped at the on-demand rate.
+  dynamic "instance_market_options" {
+    for_each = var.spot ? [1] : []
+    content {
+      market_type = "spot"
+      spot_options {
+        spot_instance_type             = "persistent"
+        instance_interruption_behavior = "stop"
+      }
+    }
+  }
+
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
     k3s_version       = var.k3s_version
     k3s_version_url   = replace(var.k3s_version, "+", "%2B")

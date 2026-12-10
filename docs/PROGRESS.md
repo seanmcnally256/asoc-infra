@@ -117,8 +117,8 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MCP server**: a fictional company's HR system with fake data, open to whatever finds it, while AI agents review every session, report what is malicious and write detection rules that a human merges. Real traffic first; simulated users, an attack library and canaries are later layers. Plan and metrics: [project-plan.md](project-plan.md). How each part maps to real practice: [realism.md](realism.md).
 
 - [x] Project plan, ADR-0010 and realism ledger
-- [ ] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
-- [ ] Owner: decide how the always-on service fits the AWS budget (open question)
+- [x] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
+- [x] Owner: decide how the always-on service fits the AWS budget: Spot node, budget raised to $100
 
 ---
 
@@ -202,7 +202,6 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 ## Open questions
 
 - Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 6 by ADR.
-- Running 24/7: the always-on service needs about $124/month of EC2 against the $50 AWS budget. Raise the budget, or move the always-on parts to a smaller instance.
 
 ---
 
@@ -276,3 +275,4 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 | 2026-12-09 | Installed locally: age 1.4.0 and SOPS 3.13.3 (winget). | Needed to create the key and encrypt secrets. | Owner approved (key handling) |
 | 2026-12-10 | `verify-cluster.sh` runs over an SSM session (`AWS-StartNonInteractiveCommand`) instead of Run Command. | On the rebuilt node every Run Command ends `AccessDenied` before reaching the agent, though the caller has administrator access and sessions work; not the hop limit (same result at 2 after a restart). The account is in an AWS Organization, so an organization policy is the likely cause; unconfirmed. Sessions also keep the commands out of SSM command history. | Observed |
 | 2026-12-10 | Installed locally: Session Manager plugin 1.2.896.0 (winget). | Needed for sessions; `doctor.sh` already lists it. | Needed for verification |
+| 2026-12-10 | Node on Spot: `t3a.xlarge`, persistent request, stop on interruption, no max price (capped at on demand); `spot = false` switches back. AWS budget raised from $50 to $100. | A public server runs 24/7: about $124/month on demand against $50 to $60 on Spot. Stop-on-interruption keeps the disk, so the cluster returns with its data, and CloudTrail waits in SQS meanwhile. | Owner approved ("cheaper always-on", budget up to $100) |

@@ -28,6 +28,12 @@ variable "instance_type" {
   default     = "t3a.xlarge"
 }
 
+variable "spot" {
+  description = "Run the node on Spot capacity (about a third of the on-demand price; see docs/cost.md)."
+  type        = bool
+  default     = true
+}
+
 variable "cpu_credits" {
   description = "Burstable CPU credit mode: unlimited or standard."
   type        = string
