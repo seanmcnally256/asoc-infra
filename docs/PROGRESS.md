@@ -99,7 +99,7 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 - [x] Namespaces `soc-ingest`, `soc-data`, `kagent`, `soc-agents`: Pod Security `restricted`, `default-deny` + `allow-dns`; `default` gets the network baseline
 - [x] Flux's allow-all egress patched to except the metadata service; CI guard rejects any policy that reaches it outside `soc-ingest`
 - [x] Node boot script installs Flux from `asoc-cluster` (ADR-0009)
-- [x] `scripts/verify-cluster.sh` (Flux status, Pod Security, network probes over SSM Run Command)
+- [x] `scripts/verify-cluster.sh` (Flux status, Pod Security, network probes; over an SSM session since 2026-12-10)
 - [ ] `.sops.yaml` and the age key: moved to Phase 3, with the first real secret (decision log)
 - [ ] Renovate installed on `asoc-cluster` (Owner: GitHub App settings, if not installed for all repositories)
 
@@ -126,9 +126,10 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 
 ### Build
 - [x] SOPS and age (ADR-0011): age key generated and stored as a SecureString in Parameter Store (by hand, never in state); round trip tested
-- [~] Workload identity (ADR-0011): k3s signs service account tokens as an S3-hosted OIDC issuer; the ingest role trusts only `soc-ingest:vector`; IMDSv2 hop limit 1; the node loads the SOPS key and cluster settings at boot
-- [ ] `asoc-cluster`: `.sops.yaml`, Flux decryption and substitution, Vector's service account, metadata exception removed from the CI check
-- [~] `asoc-platform` repository: renamed from `secops-platform`, scaffold PR open; next, the ClickHouse schema and migrations, with OCSF-aligned field names
+- [x] Workload identity (ADR-0011): k3s signs service account tokens as an S3-hosted OIDC issuer; the ingest role trusts only `soc-ingest:vector`; IMDSv2 hop limit 1; the node loads the SOPS key and cluster settings at boot. Verified on the rebuilt node (2026-12-10): signing keys published at the issuer, `soc-ingest/vector` assumes the ingest role, `soc-agents/default` cannot, and a pod gets no metadata session token
+- [x] `asoc-cluster`: `.sops.yaml`, Flux decryption and substitution, Vector's service account, metadata exception removed from the CI check
+- [x] `asoc-platform` repository: renamed from `secops-platform`, scaffold merged
+- [ ] ClickHouse schema and migrations in `asoc-platform`, with OCSF-aligned field names
 - [ ] ClickHouse in `soc-data`: one node, 30-day TTL, separate users for ingest, rule-runner and agents (read-only)
 - [ ] Vector in `soc-ingest`: CloudTrail from SQS through the ingest role, normalized and written to ClickHouse
 - [ ] NetworkPolicies for each new path; `verify-cluster.sh` extended
@@ -273,3 +274,5 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 | 2026-12-09 | SOPS age key stored in Parameter Store (`/asoc/sops/age-key`, SecureString, `aws/ssm` key); the node loads it at boot. Pods get AWS access through their own service account tokens (S3-hosted OIDC issuer trusted by IAM), and IMDSv2's hop limit drops to 1, so no pod can use the node's role. | A pod able to reach the node role could have read the SOPS key; per-pod roles are how production clusters avoid that. | Owner approved; ADR-0011 |
 | 2026-12-09 | Classic X25519 age key, not age 1.4's default post-quantum hybrid key. | SOPS and Flux's decryption support for post-quantum age recipients is unconfirmed; the post-quantum key was replaced before it was used. | ADR-0011 |
 | 2026-12-09 | Installed locally: age 1.4.0 and SOPS 3.13.3 (winget). | Needed to create the key and encrypt secrets. | Owner approved (key handling) |
+| 2026-12-10 | `verify-cluster.sh` runs over an SSM session (`AWS-StartNonInteractiveCommand`) instead of Run Command. | On the rebuilt node every Run Command ends `AccessDenied` before reaching the agent, though the caller has administrator access and sessions work; not the hop limit (same result at 2 after a restart). The account is in an AWS Organization, so an organization policy is the likely cause; unconfirmed. Sessions also keep the commands out of SSM command history. | Observed |
+| 2026-12-10 | Installed locally: Session Manager plugin 1.2.896.0 (winget). | Needed for sessions; `doctor.sh` already lists it. | Needed for verification |

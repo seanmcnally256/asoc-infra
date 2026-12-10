@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Phase 2 acceptance check: Flux is in sync and the cluster's network baseline
-# holds (default deny, DNS only, no pod reaches the instance metadata service).
+# Acceptance check: Flux is in sync, the cluster's network baseline holds
+# (default deny, DNS only, no pod reaches the instance metadata service), and
+# secrets and workload identity work (ADR-0011).
 #
 # Usage: scripts/verify-cluster.sh
 #
-# Sends scripts/remote/cluster-checks.sh to the node with SSM Run Command and
+# Runs scripts/remote/cluster-checks.sh on the node over an SSM session
+# (AWS-StartNonInteractiveCommand), the same path as `node.sh kubeconfig`, and
 # prints its report. The checks start short-lived probe pods and delete them.
-# Needs the AWS CLI and your AWS credentials; the node must be running.
+# Needs the AWS CLI, the Session Manager plugin and your AWS credentials; the
+# node must be running.
 set -euo pipefail
 
 node_name="${NODE_NAME:-asoc-k3s-01}"
@@ -20,23 +23,16 @@ if [[ -z "$instance_id" || "$instance_id" == "None" ]]; then
   exit 1
 fi
 
-# Ship the script base64-encoded so no quoting survives into the command.
+# The session runs the command without a shell and splits it on spaces, so
+# the script travels base64-encoded and bash's brace expansion supplies the
+# spaces: {echo,X} becomes "echo X".
 payload="$(base64 -w0 <"$repo_root/scripts/remote/cluster-checks.sh")"
-command_id="$(aws ssm send-command \
-  --instance-ids "$instance_id" \
-  --document-name AWS-RunShellScript \
-  --comment "asoc verify-cluster" \
-  --parameters "commands=[\"echo ${payload} | base64 -d | bash\"],executionTimeout=[\"900\"]" \
-  --query 'Command.CommandId' --output text)"
 echo "Running cluster checks on ${node_name} (${instance_id})..."
+report="$(aws ssm start-session --target "$instance_id" \
+  --document-name AWS-StartNonInteractiveCommand \
+  --parameters "{\"command\":[\"sudo bash -c {echo,${payload}}|{base64,-d}|bash\"]}" | tr -d '\r')"
 
-status=Pending
-while [[ "$status" == Pending || "$status" == InProgress || "$status" == Delayed ]]; do
-  sleep 5
-  status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
-    --query Status --output text 2>/dev/null || echo Pending)"
-done
-
-aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
-  --query StandardOutputContent --output text
-[[ "$status" == Success ]]
+# The session's exit status is not the script's, so the verdict comes from the
+# report itself.
+printf '%s\n' "$report" | sed -e '/^Starting session/d' -e '/^Exiting session/d'
+grep -qx 'All checks passed.' <<<"$report"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ON the node (as root), sent by scripts/verify-cluster.sh over SSM Run Command.
+# Runs ON the node (as root), sent by scripts/verify-cluster.sh over an SSM session.
 # Checks that Flux is in sync and that the network baseline holds, using
 # short-lived busybox probe pods. Prints PASS/FAIL lines; exits 1 on any failure.
 # shellcheck disable=SC2317 # check functions are invoked indirectly (expect_ok, EXIT trap)
