@@ -58,3 +58,9 @@ variable "gitops_path" {
   type        = string
   default     = "clusters/lab"
 }
+
+variable "sops_age_parameter" {
+  description = "SecureString parameter holding the SOPS age private key (created by hand; ADR-0011)."
+  type        = string
+  default     = "/asoc/sops/age-key"
+}

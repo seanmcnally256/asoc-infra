@@ -1,6 +1,6 @@
 # ADR-0004: Reach the node through SSM; keep its AWS credentials narrow
 
-- **Status:** Accepted
+- **Status:** Accepted; pod credentials amended by ADR-0011 (Vector gets its own role, IMDSv2 hop limit 1, no pod reaches the metadata service)
 - **Date:** 2026-12-09
 
 ## Context

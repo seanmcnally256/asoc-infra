@@ -1,5 +1,6 @@
 # Hot path for live detection: CloudTrail -> EventBridge -> SQS.
-# Vector (in the cluster) assumes the reader role to drain the queue.
+# Vector (in the cluster) assumes the reader role with its own service account
+# token (ADR-0011) to drain the queue.
 #
 # EventBridge only receives CloudTrail events while a trail is logging
 # (foundation stack). Read-only management events (Get*, List*, Describe*,
@@ -108,16 +109,29 @@ resource "aws_cloudwatch_event_target" "queue" {
 }
 
 # ---------------------------------------------------------------------------
-# Reader role: receive and delete on the one queue, nothing else
+# Reader role: receive and delete on the one queue, nothing else.
+# Only one Kubernetes service account can assume it.
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "reader_trust" {
   statement {
-    actions = ["sts:AssumeRole"]
+    actions = ["sts:AssumeRoleWithWebIdentity"]
 
     principals {
-      type        = "AWS"
-      identifiers = [var.reader_principal_arn]
+      type        = "Federated"
+      identifiers = [var.oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${var.oidc_issuer_host}:sub"
+      values   = ["system:serviceaccount:${var.reader_service_account}"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${var.oidc_issuer_host}:aud"
+      values   = ["sts.amazonaws.com"]
     }
   }
 }
