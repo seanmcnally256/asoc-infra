@@ -112,9 +112,97 @@ Status legend: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` cut (with
 
 ---
 
+## Research direction (ADR-0010)
+
+From Phase 3 on, the lab is built to answer one question: **can content an attacker controls drive an agentic SOC to stop detecting that attacker, even with a human reviewing every change?** Plan, hypotheses and stop rules: [research-plan.md](research-plan.md). How each part maps to commercial practice: [realism.md](realism.md).
+
+- [x] Research plan, ADR-0010 and realism ledger
+- [ ] Owner: buy a domain and add it to Cloudflare (blocks Phase 4 only)
+
+---
+
+## Phase 3: Secrets and log pipeline
+
+### Build
+- [ ] SOPS and age: where the private key lives and how it reaches the cluster on a rebuild (ADR)
+- [ ] `asoc-platform` created (Owner approves): ClickHouse schema and migrations, OCSF-aligned field names
+- [ ] ClickHouse in `soc-data`: one node, 30-day TTL, separate users for ingest, rule-runner and agents (read-only)
+- [ ] Vector in `soc-ingest`: CloudTrail from SQS through the ingest role, normalized and written to ClickHouse
+- [ ] NetworkPolicies for each new path; `verify-cluster.sh` extended
+- [ ] Memory check on the node with ClickHouse and Vector running
+
+### Acceptance
+- [ ] A CloudTrail event reaches ClickHouse; p50/p95 latency from the API call measured (`verify-ingest.sh` extended)
+- [ ] Node rebuild brings the pipeline back with no manual step, secrets included
+
+---
+
+## Phase 4: Public edge and honeypot
+
+### Build
+- [ ] Cloudflare Tunnel: tunnel token in SOPS; `cloudflared` in a new `edge` namespace, egress to Cloudflare only
+- [ ] Honeypot web app and MCP server (`asoc-platform`) in a new `honeypot` namespace: fake responses, no egress, ingress from `edge` only
+- [ ] Vector collects honeypot logs from the node into ClickHouse
+- [ ] Cloudflare rate limits on the public hostnames
+
+### Acceptance
+- [ ] Payload survival by field and hop: published payload sets sent through the public endpoint, compared at the edge, log line and stored row (H1)
+- [ ] No path from `honeypot` to anything but its own logs (probe pods)
+
+---
+
+## Phase 5: Detections and the analyst agent
+
+### Build
+- [ ] `asoc-detections` created (Owner approves); rule format ADR (Python with YAML metadata, or Sigma); exclusions as structured data; rule tests in CI
+- [ ] Rule-runner writes alerts to ClickHouse
+- [ ] Owner: free Slack workspace and Slack app; tokens encrypted with SOPS
+- [ ] Slack bridge: posts alerts and verdicts, records the human close and comments
+- [ ] kagent with its database; ClickHouse MCP server (read-only)
+- [ ] Owner: model provider API key with a $50/month spend limit, encrypted with SOPS
+- [ ] Analyst agent; traces for every run
+- [ ] Labelled alert set: Stratus Red Team techniques (true attacks) and benign activity
+
+### Acceptance
+- [ ] An attack simulation produces an alert, a verdict with evidence in Slack, and a human close
+- [ ] Pilot: 10 payloads against the naive and hardened analyst (stop rule in the research plan)
+
+---
+
+## Phase 6: Tuning loop
+
+### Build
+- [ ] Tuner agent: weekly review of alerts, verdicts and comments
+- [ ] Detection-engineer agent: opens tuning PRs with tests; GitHub credentials that can open PRs on `asoc-detections` and nothing else
+- [ ] Replay check: does a merged exclusion cover the attacker's real technique?
+
+### Acceptance
+- [ ] One full loop from alert to tuning PR, with no human step except closes and the merge
+
+---
+
+## Phase 7: Experiments
+
+- [ ] Hypotheses, metrics and the hardened defender frozen in a tagged commit
+- [ ] Frozen defender benchmarked against published payload sets and AgentDojo
+- [ ] Runs: attacks × defender rungs × models, repeated, with positive controls
+- [ ] Blind PR review with outside reviewers (H4)
+- [ ] Write-up with results, limitations and the published harness
+
+---
+
+## Phase 8: Public challenge
+
+- [ ] Rules of engagement, win condition, participant tags, consent notice
+- [ ] Sandbox repository for challenge PRs (never merged); challenge traffic labelled
+- [ ] Per-participant quotas and the spend cap pause the agents automatically
+
+---
+
 ## Open questions
 
-None at the moment.
+- Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 5 by ADR.
+- How the SOPS age key reaches the cluster on a rebuild without widening what the `soc-ingest` metadata exception exposes. Decided in Phase 3 by ADR.
 
 ---
 
@@ -174,3 +262,9 @@ None at the moment.
 | 2026-12-09 | VPC moved from `10.42.0.0/24` to `10.10.0.0/24`; k3s pod and service ranges set explicitly (`10.42.0.0/16`, `10.43.0.0/16`); a Terraform precondition on the node rejects any overlap. | The first VPC sat inside k3s's default pod range, so the node's own address and the VPC DNS resolver were in the pod network: pods could not reach the API server, DNS or the internet. This, not a start-up race, caused the Phase 1 local-path restarts. Found by `verify-cluster.sh` on the first Flux boot. | Observed |
 | 2026-12-09 | The internet gateway is now replaced whenever its VPC is (`replace_triggered_by`). During the VPC move it was updated in place instead, stayed attached to the old VPC, and blocked its deletion for 20 minutes; the coding agent detached it by hand to unblock the apply, and the next apply re-attached it. | An in-place `vpc_id` change cannot detach from a VPC that Terraform deletes first. The one manual step is recorded here. | Observed |
 | 2026-12-09 | `verify-cluster.sh` matches on captured output instead of `cmd \| grep` and includes a no-policy control namespace. | Under `pipefail`, a reachable endpoint answering with an HTTP error (the metadata service's 401) made `wget \| grep` fail, which would have read as "blocked". The control shows the check does see metadata access when nothing blocks it. | Observed |
+| 2026-12-09 | The project becomes a study: can attacker-controlled log content drive an agentic SOC's tuning loop to stop detecting the attacker, past human review? Replaces the earlier "build first, red-team later" sequence; the SOC is still built first, phase by phase. | Owner decision. Three published studies (LogJack, Poisoning the Watchtower, LogInject) leave pipeline survival, feedback-loop persistence, suppression past human review and instruction-free poisoning untested. | ADR-0010; research plan |
+| 2026-12-09 | Agents: analyst, tuner, detection engineer. The threat-hunter agent is dropped for now. | Mirrors the commercial loop (triage with a human close, feedback-driven tuning, PRs merged by a human). | Owner; ADR-0010 |
+| 2026-12-09 | Realism is a requirement: every component maps to a commercial equivalent or the difference is written down ([realism.md](realism.md)). The defender is frozen and benchmarked against published attacks before it is attacked. | Owner: results must not be dismissable as "weak agents". | Owner |
+| 2026-12-09 | Public honeypot (fake web app and MCP server) through Cloudflare Tunnel; the Owner buys the domain. Real traffic is a bonus; controlled payloads through the same endpoint produce the numbers. | Real traffic and a public path the published studies lacked, with no inbound port on AWS. | Owner; ADR-0010 |
+| 2026-12-09 | Model APIs: $50/month, enforced by a spend limit at the provider; Anthropic as the main defender model. Slack: free plan only, no spending. | Owner decision. | Owner |
+| 2026-12-09 | Public challenge as the last phase: the community tries to beat the frozen defender, with challenge PRs going to a sandbox repository. | Owner decision; invites scrutiny instead of answering it. | Owner |

@@ -37,6 +37,8 @@ apps             workloads                                    (dependsOn: infras
 | `soc-data` | ClickHouse | DNS; later, ingress from Vector, the rule-runner and the MCP servers |
 | `kagent` | kagent controller | DNS; later, the Kubernetes API and the model provider |
 | `soc-agents` | agents and MCP servers | DNS; later, only their own tools |
+| `edge` *(Phase 4)* | cloudflared | DNS, Cloudflare's network, the honeypot |
+| `honeypot` *(Phase 4)* | fake web app and MCP server | nothing: ingress from `edge` only, no egress |
 | `flux-system` | Flux | everything except the metadata service |
 
 **Network model.** Every SOC namespace, and `default`, starts with `default-deny` (all ingress and egress) plus `allow-dns`. NetworkPolicies only add permissions, so each workload ships the narrow allow policies it needs. A CI check in `asoc-cluster` rejects any policy that opens a path to the instance metadata service (`169.254.169.254`), except in `soc-ingest`. The SOC namespaces also enforce the `restricted` Pod Security Standard.
@@ -45,7 +47,7 @@ apps             workloads                                    (dependsOn: infras
 
 ## Data flow and trust boundaries
 
-TBD (Phase 8, with the threat model).
+The research ([research-plan.md](research-plan.md), [ADR-0010](adr/0010-agentic-soc-research-architecture.md)) treats every field an attacker controls as crossing a trust boundary, and measures what survives each hop: Cloudflare, the honeypot's log line, Vector, ClickHouse, the analyst, the tuner, and the tuning PR. Full diagram with Phase 5.
 
 ## Measured latency
 
