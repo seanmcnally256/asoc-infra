@@ -137,16 +137,57 @@ else
   result 1 "probe pod started"
 fi
 
-# Without any NetworkPolicy a pod does reach the metadata service (IMDSv2 hop
-# limit 2), so the "blocked" results above come from the policies.
+# Without any NetworkPolicy a pod does reach the metadata service, so the
+# "blocked" results above come from the policies. It still cannot get a
+# session token: IMDSv2's hop limit of 1 drops the token response before it
+# reaches a pod (ADR-0011), so the node's credentials stay out of reach.
 echo "== Control (temporary namespace with no policies)"
 kubectl create namespace asoc-probe-open >/dev/null 2>&1
+imds_token_reaches_pod() {
+  local out
+  out="$(kubectl -n asoc-probe-open exec asoc-probe -- sh -c \
+    'printf "PUT /latest/api/token HTTP/1.1\r\nHost: 169.254.169.254\r\nX-aws-ec2-metadata-token-ttl-seconds: 60\r\nConnection: close\r\n\r\n" |
+      nc -w 4 169.254.169.254 80' 2>&1)"
+  grep -q 'HTTP/1.1 200' <<<"$out"
+}
 if start_probe asoc-probe-open asoc-probe; then
   expect_reachable asoc-probe-open asoc-probe "http://169.254.169.254/latest/meta-data/" \
     "instance metadata service is reachable without policies (control)"
+  ! imds_token_reaches_pod
+  result $? "a pod cannot obtain a metadata session token (hop limit 1)"
 else
   result 1 "probe pod started"
 fi
+
+echo "== Secrets and workload identity"
+expect_ok "SOPS key is loaded (flux-system/sops-age)" \
+  kubectl -n flux-system get secret sops-age -o jsonpath='{.data.age\.agekey}'
+expect_ok "cluster settings are loaded (flux-system/cluster-settings)" \
+  test -n "$(kubectl -n flux-system get configmap cluster-settings -o jsonpath='{.data.ingest_role_arn}')"
+
+issuer="$(kubectl get --raw /.well-known/openid-configuration |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["issuer"])')"
+signing_keys_published() {
+  [[ "$issuer" == https://*.amazonaws.com ]] &&
+    [[ "$(curl -sf -m 10 "$issuer/openid/v1/jwks")" == "$(kubectl get --raw /openid/v1/jwks)" ]]
+}
+expect_ok "API server signing keys are published at the issuer (${issuer})" signing_keys_published
+
+# AssumeRoleWithWebIdentity is an unsigned call: only the token proves who asks.
+assume_ingest_role() { # assume_ingest_role <namespace> <service account>
+  local token role
+  token="$(kubectl -n "$1" create token "$2" --audience sts.amazonaws.com --duration 10m)" || return 1
+  role="$(kubectl -n flux-system get configmap cluster-settings -o jsonpath='{.data.ingest_role_arn}')"
+  /snap/bin/aws sts assume-role-with-web-identity --role-arn "$role" \
+    --role-session-name asoc-verify --web-identity-token "$token" --duration-seconds 900 >/dev/null 2>&1
+}
+if kubectl -n soc-ingest get serviceaccount vector >/dev/null 2>&1; then
+  expect_ok "soc-ingest/vector can assume the ingest role" assume_ingest_role soc-ingest vector
+else
+  result 1 "soc-ingest/vector service account exists (asoc-cluster)"
+fi
+! assume_ingest_role soc-agents default
+result $? "soc-agents/default cannot assume the ingest role"
 
 echo "== Node"
 node_reaches_metadata() {

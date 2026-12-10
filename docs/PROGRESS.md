@@ -125,8 +125,10 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 ## Phase 3: Secrets and log pipeline
 
 ### Build
-- [ ] SOPS and age: where the private key lives and how it reaches the cluster on a rebuild (ADR)
-- [ ] `asoc-platform` created (Owner approves): ClickHouse schema and migrations, OCSF-aligned field names
+- [x] SOPS and age (ADR-0011): age key generated and stored as a SecureString in Parameter Store (by hand, never in state); round trip tested
+- [~] Workload identity (ADR-0011): k3s signs service account tokens as an S3-hosted OIDC issuer; the ingest role trusts only `soc-ingest:vector`; IMDSv2 hop limit 1; the node loads the SOPS key and cluster settings at boot
+- [ ] `asoc-cluster`: `.sops.yaml`, Flux decryption and substitution, Vector's service account, metadata exception removed from the CI check
+- [~] `asoc-platform` repository: renamed from `secops-platform`, scaffold PR open; next, the ClickHouse schema and migrations, with OCSF-aligned field names
 - [ ] ClickHouse in `soc-data`: one node, 30-day TTL, separate users for ingest, rule-runner and agents (read-only)
 - [ ] Vector in `soc-ingest`: CloudTrail from SQS through the ingest role, normalized and written to ClickHouse
 - [ ] NetworkPolicies for each new path; `verify-cluster.sh` extended
@@ -200,7 +202,6 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 
 - Rule format for `asoc-detections`: Python with YAML metadata (Panther's model) or Sigma. Decided in Phase 6 by ADR.
 - Running 24/7: the always-on service needs about $124/month of EC2 against the $50 AWS budget. Raise the budget, or move the always-on parts to a smaller instance.
-- How the SOPS age key reaches the cluster on a rebuild without widening what the `soc-ingest` metadata exception exposes. Decided in Phase 3 by ADR.
 
 ---
 
@@ -268,3 +269,7 @@ From Phase 3 on, the lab builds **an always-on agentic SOC defending a public MC
 | 2026-12-09 | Public challenge as the last phase: the community tries to beat the frozen defender, with challenge PRs going to a sandbox repository. | Owner decision; invites scrutiny instead of answering it. | Owner |
 | 2026-12-09 | Direction changed: the lab becomes an always-on agentic SOC defending a public MCP server (a fictional company's HR system with fake data), with simulated employees for a measurable false-positive rate and an attack library mapped to the OWASP MCP Top 10. Agents: analyst, hunter, detection engineer; the tuner and the public challenge are dropped. The steering study above becomes one attack technique. Supersedes the earlier rows from today where they conflict. | Owner decision. An operating SOC produces evidence (coverage, false positives, time to detection) that does not hinge on how strong the agents are, and it makes a stronger technical deep dive. | Owner; ADR-0010 (rewritten) |
 | 2026-12-09 | Start with real traffic only: the public MCP server and the SOC bench reading its logs. Simulated employees, the attack library and canaries become later layers, added if traffic is quiet or the loop needs a harder test. The detection engineer and rules follow the hunter and analyst. | Owner decision: get the loop working first. Trade-off: false positives cannot be measured until simulated users exist. | Owner; ADR-0010 |
+| 2026-12-09 | `secops-platform` and `secops-detections` already existed on GitHub (README only), which the repository split had missed. Renamed to `asoc-platform` and `asoc-detections`; local remotes updated. An empty `asoc-platform` created by mistake moments earlier was renamed `zz-empty-duplicate-delete-me` for the Owner to delete (the CLI token cannot delete repositories). | Completes the rename the Owner asked for; keeps the Owner's original commits. | Owner approved creating the repository |
+| 2026-12-09 | SOPS age key stored in Parameter Store (`/asoc/sops/age-key`, SecureString, `aws/ssm` key); the node loads it at boot. Pods get AWS access through their own service account tokens (S3-hosted OIDC issuer trusted by IAM), and IMDSv2's hop limit drops to 1, so no pod can use the node's role. | A pod able to reach the node role could have read the SOPS key; per-pod roles are how production clusters avoid that. | Owner approved; ADR-0011 |
+| 2026-12-09 | Classic X25519 age key, not age 1.4's default post-quantum hybrid key. | SOPS and Flux's decryption support for post-quantum age recipients is unconfirmed; the post-quantum key was replaced before it was used. | ADR-0011 |
+| 2026-12-09 | Installed locally: age 1.4.0 and SOPS 3.13.3 (winget). | Needed to create the key and encrypt secrets. | Owner approved (key handling) |

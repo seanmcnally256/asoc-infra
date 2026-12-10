@@ -17,7 +17,7 @@ A single EC2 node runs k3s, managed by Flux from [asoc-cluster](https://github.c
 |---|---|---|
 | `bootstrap` | permanent | Terraform state bucket and key, GitHub OIDC provider, CI roles |
 | `foundation` | long-lived, survives teardown | archive bucket, CloudTrail trail, budget |
-| `lab` | destroyable | network, k3s node, ingest queue, IAM roles |
+| `lab` | destroyable | network, k3s node, ingest queue, workload identity issuer, IAM roles |
 
 ## Cluster
 
@@ -33,7 +33,7 @@ apps             workloads                                    (dependsOn: infras
 
 | Namespace | Runs | Reaches |
 |---|---|---|
-| `soc-ingest` | Vector | DNS; later SQS and ClickHouse, and the metadata service (node role, ADR-0004) |
+| `soc-ingest` | Vector | DNS; later SQS (with its own AWS role, ADR-0011) and ClickHouse |
 | `soc-data` | ClickHouse | DNS; later, ingress from Vector, the rule-runner and the MCP servers |
 | `kagent` | kagent controller | DNS; later, the Kubernetes API and the model provider |
 | `soc-agents` | agents and MCP servers | DNS; later, only their own tools |
@@ -41,7 +41,11 @@ apps             workloads                                    (dependsOn: infras
 | `honeypot` *(Phase 4)* | the public HR MCP server (fake data) | nothing: ingress from `edge` only, no egress |
 | `flux-system` | Flux | everything except the metadata service |
 
-**Network model.** Every SOC namespace, and `default`, starts with `default-deny` (all ingress and egress) plus `allow-dns`. NetworkPolicies only add permissions, so each workload ships the narrow allow policies it needs. A CI check in `asoc-cluster` rejects any policy that opens a path to the instance metadata service (`169.254.169.254`), except in `soc-ingest`. The SOC namespaces also enforce the `restricted` Pod Security Standard.
+**Network model.** Every SOC namespace, and `default`, starts with `default-deny` (all ingress and egress) plus `allow-dns`. NetworkPolicies only add permissions, so each workload ships the narrow allow policies it needs. A CI check in `asoc-cluster` rejects any policy that opens a path to the instance metadata service (`169.254.169.254`). The SOC namespaces also enforce the `restricted` Pod Security Standard.
+
+**AWS access for pods** ([ADR-0011](adr/0011-secrets-and-workload-identity.md)). No pod can use the node's role: IMDSv2's hop limit of 1 drops the session token before it reaches a pod. A pod that needs AWS (Vector) assumes its own role with its service account token. The k3s API server signs those tokens as an OIDC issuer hosted in S3, which IAM trusts. Each role trusts exactly one service account.
+
+**Secrets** are committed encrypted with SOPS. Flux decrypts them with an age key that the node copies from Parameter Store at first boot.
 
 `scripts/verify-cluster.sh` checks all of this on the live cluster with probe pods.
 

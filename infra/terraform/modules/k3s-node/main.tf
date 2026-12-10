@@ -1,10 +1,11 @@
 # Single-node k3s cluster on EC2.
 #
 # Access is through SSM Session Manager only (no SSH, no inbound ports).
-# IMDSv2 hop limit is 2 so that one pod (Vector) can use the node's role;
-# NetworkPolicy blocks the metadata endpoint for every other pod (ADR-0009).
-# The node role itself can do little: SSM, and assume the ingest role
-# (granted by the caller).
+# IMDSv2 hop limit 1: pods cannot obtain the node's credentials (ADR-0011);
+# they get AWS access through their own service account tokens instead.
+# NetworkPolicy also blocks the metadata endpoint for every pod (ADR-0009).
+# The node role can do little: SSM, read the SOPS key, and publish the API
+# server's token-signing keys, both at boot.
 
 # Two CIDRs overlap when they agree on the shorter of their two prefixes.
 locals {
@@ -21,6 +22,8 @@ data "aws_ssm_parameter" "ami" {
 }
 
 data "aws_partition" "current" {}
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
 
 data "aws_iam_policy_document" "assume_ec2" {
   statement {
@@ -35,13 +38,35 @@ data "aws_iam_policy_document" "assume_ec2" {
 
 resource "aws_iam_role" "node" {
   name               = var.name
-  description        = "k3s node: SSM access and assuming the ingest role"
+  description        = "k3s node: SSM access, and two first-boot tasks"
   assume_role_policy = data.aws_iam_policy_document.assume_ec2.json
 }
 
 resource "aws_iam_role_policy_attachment" "ssm_core" {
   role       = aws_iam_role.node.name
   policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# The SOPS key parameter is a SecureString under the AWS-managed aws/ssm key,
+# whose key policy already allows decryption through SSM within the account.
+data "aws_iam_policy_document" "first_boot" {
+  statement {
+    sid       = "ReadSopsKey"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.sops_age_parameter}"]
+  }
+
+  statement {
+    sid       = "PublishSigningKeys"
+    actions   = ["s3:PutObject"]
+    resources = [var.oidc_jwks_object_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "first_boot" {
+  name   = "first-boot"
+  role   = aws_iam_role.node.id
+  policy = data.aws_iam_policy_document.first_boot.json
 }
 
 resource "aws_iam_instance_profile" "node" {
@@ -67,6 +92,12 @@ resource "aws_instance" "node" {
     gitops_repository = var.gitops_repository
     gitops_branch     = var.gitops_branch
     gitops_path       = var.gitops_path
+    region            = data.aws_region.current.region
+    oidc_issuer_url   = var.oidc_issuer_url
+    oidc_bucket       = var.oidc_bucket
+    oidc_jwks_key     = var.oidc_jwks_key
+    sops_parameter    = var.sops_age_parameter
+    cluster_settings  = var.cluster_settings
   })
   # The node is cattle: changing its first-boot script rebuilds it.
   user_data_replace_on_change = true
@@ -78,7 +109,7 @@ resource "aws_instance" "node" {
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
-    http_put_response_hop_limit = 2
+    http_put_response_hop_limit = 1
     instance_metadata_tags      = "disabled"
   }
 

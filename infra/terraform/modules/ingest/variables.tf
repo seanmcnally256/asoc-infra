@@ -3,8 +3,18 @@ variable "name" {
   type        = string
 }
 
-variable "reader_principal_arn" {
-  description = "IAM principal allowed to assume the reader role (the k3s node role)."
+variable "oidc_provider_arn" {
+  description = "IAM OIDC provider for the cluster's service account tokens (workload-identity module)."
+  type        = string
+}
+
+variable "oidc_issuer_host" {
+  description = "Issuer host, without the scheme, used in the trust policy's condition keys."
+  type        = string
+}
+
+variable "reader_service_account" {
+  description = "The one service account allowed to assume the reader role, as <namespace>:<name>."
   type        = string
 }
 

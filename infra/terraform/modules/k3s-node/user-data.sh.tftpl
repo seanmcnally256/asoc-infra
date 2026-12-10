@@ -1,7 +1,8 @@
 #!/bin/bash
-# shellcheck disable=SC2154 # k3s_*, cluster/service CIDR and gitops_* placeholders are Terraform template variables
-# First-boot setup for the k3s node: install k3s, then hand the cluster to Flux.
-# Rendered by Terraform; contains no secrets.
+# shellcheck disable=SC2154 # lower-case placeholders are Terraform template variables
+# First-boot setup for the k3s node: install k3s, give the cluster its SOPS key
+# and workload identity, then hand the cluster to Flux.
+# Rendered by Terraform; contains no secrets (the SOPS key is fetched at boot).
 # Output is kept in /var/log/asoc-bootstrap.log.
 set -euo pipefail
 exec > >(tee -a /var/log/asoc-bootstrap.log) 2>&1
@@ -17,6 +18,11 @@ cluster-cidr: "${cluster_cidr}"
 service-cidr: "${service_cidr}"
 # Encrypt Secrets at rest in the k3s datastore.
 secrets-encryption: true
+# Service account tokens are signed as an issuer IAM trusts, so pods can assume
+# their own AWS roles without the node's credentials (ADR-0011).
+kube-apiserver-arg:
+  - "service-account-issuer=${oidc_issuer_url}"
+  - "service-account-jwks-uri=${oidc_issuer_url}/${oidc_jwks_key}"
 # Nothing is exposed publicly, so no ingress controller or service load balancer.
 disable:
   - traefik
@@ -39,6 +45,39 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 until kubectl wait --for=condition=Ready nodes --all --timeout=30s >/dev/null 2>&1; do
   sleep 5
 done
+
+# The AWS CLI runs as the node's role; pods cannot reach that role (hop limit 1).
+snap wait system seed.loaded
+command -v aws >/dev/null || snap install aws-cli --classic
+export PATH="$PATH:/snap/bin" AWS_DEFAULT_REGION="${region}"
+
+# Publish the API server's token-signing keys where IAM looks for them. k3s
+# creates the key pair on first start, so this runs on every rebuild.
+echo "Publishing service account signing keys to ${oidc_issuer_url}"
+kubectl get --raw /openid/v1/jwks >/root/jwks.json
+aws s3api put-object --bucket "${oidc_bucket}" --key "${oidc_jwks_key}" \
+  --body /root/jwks.json --content-type application/json >/dev/null
+
+# Flux decrypts SOPS secrets with this key. It goes straight from Parameter
+# Store into a Secret: never written to disk or to this log.
+echo "Loading the SOPS key from ${sops_parameter}"
+kubectl create namespace flux-system --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+aws ssm get-parameter --name "${sops_parameter}" --with-decryption \
+  --query Parameter.Value --output text |
+  kubectl -n flux-system create secret generic sops-age \
+    --from-file=age.agekey=/dev/stdin --dry-run=client -o yaml |
+  kubectl apply -f - >/dev/null
+
+# Values Flux substitutes into manifests: account-specific identifiers that
+# stay out of the public cluster repository. Not secrets.
+cat >/root/cluster-settings.env <<'EOF'
+%{ for key, value in cluster_settings ~}
+${key}=${value}
+%{ endfor ~}
+EOF
+kubectl -n flux-system create configmap cluster-settings \
+  --from-env-file=/root/cluster-settings.env --dry-run=client -o yaml |
+  kubectl apply -f - >/dev/null
 
 command -v git >/dev/null || { apt-get update -q && apt-get install -y -q git; }
 gitops=$(mktemp -d)

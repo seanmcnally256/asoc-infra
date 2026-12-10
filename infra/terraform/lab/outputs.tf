@@ -14,6 +14,11 @@ output "ingest_dlq_url" {
 }
 
 output "ingest_reader_role_arn" {
-  description = "Role Vector assumes to drain the ingest queue."
+  description = "Role Vector assumes with its service account token to drain the ingest queue."
   value       = module.ingest.reader_role_arn
+}
+
+output "oidc_issuer_url" {
+  description = "Issuer of the cluster's service account tokens, trusted by IAM (ADR-0011)."
+  value       = module.identity.issuer_url
 }

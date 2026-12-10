@@ -84,3 +84,40 @@ variable "alarm_topic_arn" {
   description = "SNS topic notified when surplus CPU credits start being charged."
   type        = string
 }
+
+variable "oidc_issuer_url" {
+  description = "Service account token issuer the API server signs as (workload-identity module)."
+  type        = string
+}
+
+variable "oidc_bucket" {
+  description = "Bucket that hosts the issuer's documents."
+  type        = string
+}
+
+variable "oidc_jwks_key" {
+  description = "Object key the node uploads the API server's signing keys to."
+  type        = string
+}
+
+variable "oidc_jwks_object_arn" {
+  description = "ARN of that object; the only thing the node may write to S3."
+  type        = string
+}
+
+variable "sops_age_parameter" {
+  description = "SecureString parameter holding the SOPS age private key. Created by hand, so the key never enters Terraform state."
+  type        = string
+  default     = "/asoc/sops/age-key"
+}
+
+variable "cluster_settings" {
+  description = "Values Flux substitutes into manifests (ConfigMap flux-system/cluster-settings): identifiers that stay out of the public cluster repository. Not secrets."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.cluster_settings) : can(regex("^[a-z][a-z0-9_]*$", k))])
+    error_message = "cluster_settings keys must be lower_snake_case (Flux substitution variable names)."
+  }
+}
