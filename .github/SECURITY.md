@@ -4,7 +4,7 @@
 
 The `asoc-*` repositories are a personal, open-source detection-and-response lab. They are built to demonstrate ideas, not to protect production systems. The lab deliberately runs attack simulations against its own AWS account. Do not deploy it into an account that holds anything you care about.
 
-Known limitations, including the residual risks of running LLM agents over attacker-controlled log data, are documented in `docs/threat-model.md` once it exists. Nothing here should be read as a guarantee.
+This is a lab. It runs LLM agents over attacker-controlled log data, which carries residual risk; nothing here should be read as a guarantee.
 
 ## Reporting a vulnerability
 

@@ -2,11 +2,11 @@
 
 > **MCP servers are the newest thing attackers probe. This lab puts one on the internet and lets an AI SOC learn to defend it.**
 
-An always-on agentic SOC on a single AWS account, built as close to production as a lab allows. A fictional company's HR system, full of fake data, is exposed to the internet as an MCP server. Whatever finds it is logged. AI agents watch every session, report what looks malicious, and turn it into detection rules that a human merges. Plan and metrics: [docs/project-plan.md](docs/project-plan.md). How each part maps to real practice: [docs/realism.md](docs/realism.md).
+An always-on agentic SOC on a single AWS account, built as close to production as a lab allows. A fictional company's HR system, full of fake data, is exposed to the internet as an MCP server. Whatever finds it is logged. AI agents watch every session, report what looks malicious, and turn it into detection rules that a human merges.
 
-This repository holds the AWS infrastructure and the project-wide docs.
+This repository holds the AWS infrastructure.
 
-> **Status: under construction.** See [docs/PROGRESS.md](docs/PROGRESS.md) for what is built, what is next, and why each decision was made.
+> **Status: under construction.**
 
 ## How it fits together
 
@@ -30,12 +30,10 @@ This repository holds the AWS infrastructure and the project-wide docs.
 
 | Repo | Holds |
 |---|---|
-| **asoc-infra** (this one) | Terraform and its CI/CD, node access scripts, and the project-wide docs |
+| **asoc-infra** (this one) | Terraform and its CI/CD, node access scripts |
 | [asoc-cluster](https://github.com/seanmcnally256/asoc-cluster) | Everything Flux applies: namespaces, NetworkPolicies, workloads, kagent agents and prompts, encrypted secrets |
 | asoc-detections *(planned)* | Detection rules, test fixtures, rule CI. The only repo the detection-engineer agent can open PRs against. |
-| asoc-platform *(planned)* | Honeypot, rule-runner, MCP servers, Slack bridge, test harness, container image builds |
-
-Why four: [ADR-0008](docs/adr/0008-four-repositories.md).
+| asoc-platform | Honeypot, rule-runner, Slack bridge, container image builds |
 
 ## Layout
 
@@ -47,7 +45,6 @@ infra/terraform/
   modules/          building blocks for the stacks above
 scripts/            tf.sh, node.sh, verify-*.sh, doctor.sh
   remote/           scripts that run on the node, sent over SSM
-docs/               project plan, realism ledger, progress log, ADRs, architecture, cost
 .github/            CI, Renovate config, security policy
 ```
 
@@ -60,7 +57,7 @@ pre-commit install     # secret scanning and linting before every commit
 
 ## Deploy
 
-Every change reaches AWS through a pull request ([ADR-0007](docs/adr/0007-terraform-ci-cd.md)):
+Every change reaches AWS through a pull request:
 
 1. Open a PR. The `terraform plan` check plans every stack and comments the plan on the PR.
 2. Read the plan, then merge. Merging to `main` applies `foundation`, then `lab`.
@@ -107,7 +104,7 @@ KUBECONFIG=~/.kube/asoc.yaml kubectl get nodes
 
 Confirm the subscription email AWS sends to the alert address.
 
-The node runs 24/7 on Spot, about $50 to $60 a month within a $100 budget ([docs/cost.md](docs/cost.md)). `scripts/node.sh down` and `up` stop and start it by hand; that is not a Terraform change. If Run Command or an Automation runbook fails with `AccessDenied` while the node shows Online, your `aws login` session has expired: sign in again. Teardown is a PR that removes the lab stack's resources. The foundation stack is meant to stay.
+The node runs 24/7 on Spot, about $50 to $60 a month within a $100 budget. `scripts/node.sh down` and `up` stop and start it by hand; that is not a Terraform change. If Run Command or an Automation runbook fails with `AccessDenied` while the node shows Online, your `aws login` session has expired: sign in again. Teardown is a PR that removes the lab stack's resources. The foundation stack is meant to stay.
 
 ## Security
 
